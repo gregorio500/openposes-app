@@ -1,0 +1,1529 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pose Editor</title>
+<style>
+:root {
+  --bg: #efeeeb; --panel: #fbfaf8; --ink: #1e1d1b; --muted: #6a665f; --line: #d6d2c9;
+  --accent: #6c3fa0; --accent-ink: #fff; --stage: #1a1a1c; --ok: #2c7a4b; --warn: #a8501a;
+  --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root { --bg: #151416; --panel: #1f1e21; --ink: #ecebe8; --muted: #a09da6; --line: #36343c;
+  --accent: #c090e0; --accent-ink: #1a1220; --stage: #000; --ok: #6fc28f; --warn: #e39a6a; color-scheme: dark; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 var(--font); display: flex; flex-direction: column; }
+h1 { font-size: 16px; margin: 0; font-weight: 700; letter-spacing: .01em; }
+h2 { font-size: 13px; margin: 0; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+button, select, input[type=number], input[type=text] { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled, select:disabled, input:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.small { padding: 2px 7px; font-size: 12px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input[type=range] { accent-color: var(--accent); vertical-align: middle; width: 100%; min-width: 0; }
+input[type=color] { width: 30px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 5px; background: none; cursor: pointer; }
+label { display: inline-flex; align-items: center; gap: 6px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.grp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.grp + .grp { padding-left: 16px; border-left: 1px solid var(--line); }
+input[type=number] { width: 74px; }
+#projName { width: 140px; }
+.badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); }
+.badge.on { color: var(--ok); border-color: var(--ok); }
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); border-left: 5px solid var(--warn); font-size: 13.5px; }
+.notice b { color: var(--warn); }
+.dlg { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 900; display: grid; place-items: center; padding: 12px; }
+.dlg-box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; width: min(1000px, 100%); max-height: 94vh; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+.dlg-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.dlg-head h2 { font-size: 15px; color: var(--ink); text-transform: none; letter-spacing: 0; }
+.dlg-body { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; padding: 14px; overflow: auto; }
+@media (max-width: 760px) { .dlg-body { grid-template-columns: minmax(0, 1fr); } }
+.dlg-prev { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.checker { background-color: #8a8a8a; background-image: linear-gradient(45deg, #6c6c6c 25%, transparent 25%, transparent 75%, #6c6c6c 75%), linear-gradient(45deg, #6c6c6c 25%, transparent 25%, transparent 75%, #6c6c6c 75%); background-size: 16px 16px; background-position: 0 0, 8px 8px; border-radius: 6px; overflow: hidden; line-height: 0; }
+#pvCv { width: 100%; height: auto; display: block; }
+.dlg-opts { display: grid; gap: 8px; align-content: start; min-width: 0; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0; padding: 6px 10px 8px; display: grid; gap: 4px; min-width: 0; }
+legend { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 0 4px; }
+.exp-person { display: grid; grid-template-columns: auto 14px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; }
+.exp-person .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+.exp-person.head { font-size: 11px; color: var(--muted); }
+#toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: min(90vw, 640px); background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-left: 5px solid var(--ok); border-radius: 8px; padding: 10px 16px; box-shadow: 0 6px 24px rgba(0,0,0,.35); z-index: 1000; font-size: 14px; }
+#toast.err { border-left-color: var(--warn); }
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 12px; padding: 12px; }
+.stage { position: relative; min-width: 0; min-height: 0; background: var(--stage); border-radius: 8px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#cv { max-width: 100%; max-height: 100%; touch-action: none; cursor: crosshair; display: block; }
+.drop { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(108,63,160,.55); color: #fff; font-size: 18px; font-weight: 700; pointer-events: none; }
+.panel { min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 10px; padding-right: 2px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: grid; gap: 8px; }
+.row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.between { justify-content: space-between; }
+.person { border: 1px solid var(--line); border-radius: 7px; padding: 6px; display: grid; gap: 5px; cursor: pointer; margin-bottom: 6px; }
+.person.sel { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.person input[type=text] { flex: 1; min-width: 0; }
+.person .btns { display: flex; flex-wrap: wrap; gap: 4px; }
+details { border-top: 1px solid var(--line); padding-top: 6px; }
+details > summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 2px 0 6px; }
+.sliders { display: grid; gap: 4px; }
+.field { display: grid; grid-template-columns: 112px minmax(0, 1fr) 46px; align-items: center; gap: 6px; font-size: 13px; }
+.field output { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; }
+button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+#handCv { width: 100%; max-width: 260px; aspect-ratio: 1; background: #000; border-radius: 8px; justify-self: center; }
+.row .subhead { flex-basis: 100%; margin: 6px 0 0; }
+.subhead { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: 6px; }
+#faceCv { width: 100%; max-width: 260px; aspect-ratio: 1; background: #000; border-radius: 8px; justify-self: center; }
+.help { font-size: 12.5px; color: var(--muted); }
+.help p { margin: 0 0 4px; }
+kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; background: var(--bg); }
+#status { font-size: 13px; min-height: 1.4em; color: var(--muted); }
+#status.ok { color: var(--ok); } #status.err { color: var(--warn); }
+@media (max-width: 900px) {
+  html, body { height: auto; }
+  .layout { grid-template-columns: minmax(0, 1fr); flex: none; }
+  .stage { min-height: 60vh; }
+  .panel { overflow: visible; }
+}
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>Pose Editor</h1>
+  <span id="srv" class="badge">checking…</span>
+  <div class="grp">
+    <button id="btnPhoto">Background photo…</button>
+    <input type="file" id="fileBg" accept="image/*" hidden>
+    <button id="btnPhotoClear">Remove</button>
+    <label>Fade <input id="fade" type="range" min="0" max="100" value="60" style="width:90px"><output id="fadeV">60%</output></label>
+    <label>Fit <select id="fit"><option value="cover">Cover</option><option value="contain">Contain</option><option value="stretch">Stretch</option></select></label>
+    <button id="btnMatch" title="Set the canvas to the photo's proportions (max 4096 px)">Match canvas to photo</button>
+  </div>
+  <div class="grp">
+    <label>Canvas <select id="preset"></select></label>
+    <input id="cw" type="number" min="64" max="8192" step="8" aria-label="Canvas width"> ×
+    <input id="ch" type="number" min="64" max="8192" step="8" aria-label="Canvas height">
+  </div>
+  <div class="grp">
+    <button id="btnUndo" title="Ctrl/Cmd+Z">Undo</button>
+    <button id="btnRedo" title="Ctrl/Cmd+Shift+Z">Redo</button>
+  </div>
+  <div class="grp">
+    <input type="text" id="projName" value="pose-project" aria-label="Project name" title="Project name">
+    <button id="btnSave" class="primary">Save project</button>
+    <select id="projSel" aria-label="Open a saved project" hidden><option value="">Open saved…</option></select>
+    <button id="btnLoad">Load file…</button>
+    <input type="file" id="fileProj" accept=".json,application/json" hidden>
+    <label id="incWrap" title="Put the background photo inside the project file. Otherwise a project saved in the app folder only remembers the photo's file name in backgrounds/."><input type="checkbox" id="incPhoto"> include photo in file</label>
+  </div>
+  <div class="grp">
+    <button id="btnExpPhoto" class="primary" title="Opens the save dialog with a live preview">PNG: on photo…</button>
+    <button id="btnExpBlack" title="Opens the save dialog with a live preview">PNG: on black…</button>
+  </div>
+</header>
+<div class="notice" id="notice" hidden role="alert"><span id="noticeText"></span><button id="btnFolder" class="primary" hidden></button></div>
+<div id="toast" hidden role="status"></div>
+<div class="dlg" id="imgDlg" hidden role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+  <div class="dlg-box">
+    <div class="dlg-head"><h2 id="dlgTitle">Save image (PNG)</h2><button id="dlgClose" aria-label="Close">Close ✕</button></div>
+    <div class="dlg-body">
+      <div class="dlg-prev">
+        <div class="checker"><canvas id="pvCv" aria-label="Preview of the image that will be saved"></canvas></div>
+        <div class="help" id="pvInfo"></div>
+      </div>
+      <div class="dlg-opts">
+        <div class="row"><button id="stEditor" class="small" title="Photo, my colors, names, big faces and hands: the same picture as in the editor">Same as the editor</button><button id="stAi" class="small" title="Black background, standard OpenPose colors, no names">Plain pose map for AI</button></div>
+        <fieldset><legend>Background</legend>
+          <label><input type="radio" name="expBg" value="photo"> Photo (as shown in the editor)</label>
+          <label><input type="radio" name="expBg" value="black"> Black</label>
+          <label><input type="radio" name="expBg" value="clear"> Transparent</label>
+          <div class="field" id="expFadeRow"><span>Photo visibility</span><input id="expFade" type="range" min="0" max="100"><output id="expFadeV"></output></div>
+        </fieldset>
+        <fieldset><legend>Skeleton colors</legend>
+          <label><input type="radio" name="expCol" value="own"> My selected colors</label>
+          <label><input type="radio" name="expCol" value="std"> Standard OpenPose colors (for AI pose models)</label>
+        </fieldset>
+        <fieldset><legend>Names and extras</legend>
+          <label><input type="checkbox" id="expLabels"> Show names (Person 1, Person 2, …)</label>
+          <label><input type="checkbox" id="expEnlarge"> Enlarged faces &amp; hands (type 3)</label>
+        </fieldset>
+        <fieldset><legend>People in the image</legend><div id="expPeople"></div></fieldset>
+        <div class="row"><label>Quality <select id="expScale"><option value="1">1× (canvas size)</option><option value="2" selected>2×</option><option value="3">3×</option><option value="4">4×</option></select></label></div>
+        <div class="row"><button id="btnSavePng" class="primary">Save PNG</button><button id="dlgCancel">Close</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<main class="layout">
+  <section class="stage" id="stage">
+    <canvas id="cv" tabindex="0" aria-label="Pose canvas"></canvas>
+    <div class="drop" id="drop" hidden>Drop a photo to use it as background</div>
+  </section>
+  <aside class="panel">
+    <section class="card">
+      <div class="row between"><h2>People</h2><button id="btnAdd" class="primary">+ Add person</button></div>
+      <div id="people" role="list"></div>
+    </section>
+    <section class="card" id="selCard">
+      <h2>Selected: <span id="selName">none</span></h2>
+      <div class="row"><label>Skeleton
+        <select id="type">
+          <option value="body">1 · Body only (18 points)</option>
+          <option value="full">2 · Body + hands + face</option>
+          <option value="expr">3 · Face expression editor</option>
+        </select></label></div>
+      <div class="row" id="emoRow" hidden><label>Emotion <select id="emoSel"></select></label><button id="btnEmo" class="primary" title="Sets the body pose, the face and both hands together">Apply emotion</button></div>
+      <div class="row"><label>Pose <select id="presetPose"></select></label>
+        <button id="btnApply">Apply</button><button id="btnMirror">Mirror</button>
+        <button id="btnRefit" title="Rebuild the hands and face from the body">Re-fit hands &amp; face</button></div>
+      <details open><summary>Size &amp; proportions</summary><div class="sliders" id="propBox"></div></details>
+      <details open><summary>Depth: fade this skeleton</summary><div class="sliders" id="fadeBox"></div>
+        <div class="help"><p>A fainter skeleton looks farther away and gives a weaker pose hint. Fade is kept in the exported PNG. Use ↑ ↓ in the list to put people in front of or behind each other.</p></div></details>
+      <details open id="exprBox" hidden><summary>Face expression</summary>
+        <canvas id="faceCv" width="260" height="260" aria-label="Face close-up"></canvas>
+        <div class="subhead">Expressions</div><div class="row" id="exprPresets"></div>
+        <div id="exprSliders" class="sliders"></div>
+        <div class="row"><button id="btnExprReset">Reset face</button></div>
+        <div class="help"><p>Drag the <b>nose</b> on the canvas to move the head. The close-up shows the exact points that will be exported.</p></div>
+      </details>
+      <details open id="handBox" hidden><summary>Hand editor</summary>
+        <div class="row" id="handSide" role="group" aria-label="Which hand"></div>
+        <canvas id="handCv" width="260" height="260" aria-label="Hand close-up"></canvas>
+        <div class="subhead">Hand poses</div><div class="row" id="handPresets"></div>
+        <div id="handSliders" class="sliders"></div>
+        <div class="row"><button id="btnHandCopy" title="Copy this hand to the other hand, mirrored">Copy to other hand</button><button id="btnHandReset">Reset hand</button></div>
+        <div class="help"><p>Drag a <b>fingertip</b> (white rim) on the canvas to curl or straighten that finger. The hand turns with the forearm when you move the elbow or wrist.</p></div>
+      </details>
+    </section>
+    <section class="card" id="saveCard">
+      <h2>Save &amp; export</h2>
+      <div class="subhead">Project file</div>
+      <div class="row">
+        <button id="btnSaveCopy" title="Saves a new file named with the date and time, never overwriting">Save a copy</button>
+        <button id="btnDlProject" title="Always downloads the project file to your Downloads folder">Download project file</button>
+      </div>
+      <div class="subhead">Image (PNG)</div>
+      <div class="row"><button id="btnImage" class="primary" title="Preview, choose names / colors / background and save">Save image… (preview &amp; options)</button><button id="btnSaveJson" title="Standard OpenPose keypoints (pixel coordinates) for tools that read pose JSON">Save OpenPose JSON</button></div>
+      <div class="row"><button id="btnSaveAll" class="primary" title="Project file + PNG + OpenPose JSON in one go">Save everything</button></div>
+      <div class="help"><p>“Save image” and the “PNG” buttons at the top open a window that shows exactly what will be saved. “Save everything” uses the options you chose there.</p></div>
+    </section>
+    <section class="card">
+      <h2>Look on screen</h2>
+      <div class="field"><span>Line</span><input id="thick" type="range" min="2" max="30" value="8"><output id="thickV">8</output></div>
+      <div class="field"><span>Dots</span><input id="dot" type="range" min="2" max="16" value="5"><output id="dotV">5</output></div>
+      <label><input type="checkbox" id="labels" checked> Show names on canvas</label>
+      <label title="For skeleton type 3: draws the face and hands enlarged right on the skeleton. Only on screen, never exported."><input type="checkbox" id="mag" checked> Enlarge faces &amp; hands of type-3 skeletons</label>
+      <div class="field"><span>Face zoom</span><input id="zoom" type="range" min="10" max="40" value="22"><output id="zoomV">2.2×</output></div>
+      <div class="field"><span>Hand zoom</span><input id="hz" type="range" min="10" max="30" value="16"><output id="hzV">1.6×</output></div>
+    </section>
+    <section class="card help">
+      <h2>How to use</h2>
+      <p>Drag a dot to move a joint. Drag the <b>nose</b> to move the whole head, the <b>square at the hips</b> to move the whole person. With hands &amp; face, drag a <b>wrist</b> to move the hand and a finger dot to bend it.</p>
+      <p><kbd>1</kbd>–<kbd>9</kbd> select · <kbd>Del</kbd> remove · <kbd>Ctrl/⌘</kbd>+<kbd>D</kbd> duplicate · arrows nudge (<kbd>Shift</kbd> = 10 px)</p>
+    </section>
+    <div id="status" role="status"></div>
+  </aside>
+</main>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const D2R = Math.PI / 180;
+
+// ---------- OpenPose data ----------
+const BODY = ['nose','neck','right shoulder','right elbow','right wrist','left shoulder','left elbow','left wrist','right hip','right knee','right ankle','left hip','left knee','left ankle','right eye','left eye','right ear','left ear'];
+const LIMBS = [[1,2],[1,5],[2,3],[3,4],[5,6],[6,7],[1,8],[8,9],[9,10],[1,11],[11,12],[12,13],[1,0],[0,14],[14,16],[0,15],[15,17]];
+const COLORS = [[255,0,0],[255,85,0],[255,170,0],[255,255,0],[170,255,0],[85,255,0],[0,255,0],[0,255,85],[0,255,170],[0,255,255],[0,170,255],[0,85,255],[0,0,255],[85,0,255],[170,0,255],[255,0,255],[255,0,170],[255,0,85]];
+const SWAP = [0,1,5,6,7,2,3,4,11,12,13,8,9,10,15,14,17,16];
+const HAND_EDGES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20]];
+const PALETTE = ['#e5484d','#3e63dd','#30a46c','#f5a524','#8e4ec6','#12a594','#e93d82','#9a5b13'];
+const TYPE_NAMES = {body: 'Body only', full: 'Body + hands + face', expr: 'Face expression editor'};
+
+// neck-relative offsets at size 1 (person's right = image left)
+const BASE = {0:[0,-60],1:[0,0],2:[-55,8],5:[55,8],8:[-32,250],11:[32,250],9:[-34,430],12:[34,430],10:[-36,610],13:[36,610],
+  14:[-12,-72],15:[12,-72],16:[-26,-64],17:[26,-64],3:[-62,130],4:[-66,240],6:[62,130],7:[66,240]};
+const PRESETS = {
+  'Standing': {},
+  'Arms crossed': {3:[-46,150],4:[42,132],6:[48,154],7:[-40,136]},
+  'Hands on hips': {3:[-106,130],4:[-44,232],6:[106,130],7:[44,232],9:[-46,430],12:[46,430],10:[-58,610],13:[58,610]},
+  'Flexing biceps': {3:[-112,12],4:[-100,-90],6:[70,135],7:[78,245]},
+  'Hands in pockets': {3:[-70,145],4:[-36,265],6:[70,145],7:[36,265],0:[6,-58],14:[-6,-73],15:[17,-68],16:[-20,-69],17:[31,-57]},
+  'Waving': {3:[-100,-50],4:[-88,-158],6:[68,135],7:[72,245]},
+  'Boxing guard': {3:[-50,122],4:[-24,-2],6:[52,122],7:[24,-6],9:[-40,428],12:[42,420],10:[-52,610],13:[54,595]},
+  'Pointing sideways': {6:[130,10],7:[222,4]},
+  'Both arms up': {3:[-100,-60],4:[-140,-160],6:[100,-60],7:[140,-160]},
+  // emotional poses
+  'Cheer (arms up)': {3:[-105,-35],4:[-135,-125],6:[105,-35],7:[135,-125],9:[-44,430],10:[-58,610],12:[44,430],13:[58,610]},
+  'Victory (fists up)': {3:[-98,38],4:[-90,-62],6:[98,38],7:[90,-62],9:[-40,430],10:[-50,610],12:[40,430],13:[50,610]},
+  'Rage (fists down)': {2:[-64,-4],5:[64,-4],3:[-104,108],4:[-78,206],6:[104,108],7:[78,206],9:[-54,430],10:[-70,610],12:[54,430],13:[70,610]},
+  'Slumped (sad)': {2:[-47,24],5:[47,24],3:[-50,138],4:[-48,258],6:[50,138],7:[48,258],8:[-28,252],11:[28,252],9:[-26,432],10:[-28,610],12:[26,432],13:[28,610],0:[0,-50],14:[-12,-62],15:[12,-62],16:[-26,-54],17:[26,-54]},
+  'Cowering (fear)': {2:[-52,14],5:[52,14],3:[-68,62],4:[-30,-28],6:[68,62],7:[30,-28],9:[-22,426],10:[-38,600],12:[22,426],13:[38,600]},
+  'Hands up (surprised)': {3:[-98,62],4:[-122,-42],6:[98,62],7:[122,-42]},
+  'Thinking (hand on chin)': {3:[-52,98],4:[-10,-38],6:[48,125],7:[-30,118]},
+  'Shy (hands together)': {2:[-50,14],5:[50,14],3:[-48,134],4:[-10,252],6:[48,134],7:[10,252],0:[-5,-54],14:[-17,-67],15:[7,-67],16:[-31,-60],17:[21,-60]},
+  'Laughing (hands on belly)': {3:[-88,125],4:[-22,172],6:[88,125],7:[22,172]},
+  'Open arms (welcome)': {3:[-122,22],4:[-205,6],6:[122,22],7:[205,6]},
+  'Hands on face (despair)': {2:[-50,16],5:[50,16],3:[-72,66],4:[-22,-56],6:[72,66],7:[22,-56]},
+  'Praying (hands together)': {3:[-72,96],4:[-6,46],6:[72,96],7:[6,46]},
+  'Shrug (palms out)': {2:[-52,-6],5:[52,-6],3:[-84,104],4:[-132,66],6:[84,104],7:[132,66]},
+  'Salute': {3:[-100,-8],4:[-30,-70],6:[60,128],7:[66,242]},
+  'Dancing': {3:[-95,-20],4:[-125,-105],6:[110,62],7:[168,92],9:[-72,430],10:[-112,605],12:[38,430],13:[46,610]},
+  'Pleading (hands out)': {3:[-78,112],4:[-52,200],6:[78,112],7:[52,200]},
+  'Hand on heart': {3:[-70,92],4:[-12,52],6:[62,130],7:[66,242]},
+  'Defensive (guard up)': {3:[-62,70],4:[-48,-24],6:[62,70],7:[48,-24],9:[-30,428],10:[-42,605],12:[30,428],13:[42,605]},
+  'Facepalm': {3:[-62,66],4:[-8,-62],6:[62,130],7:[66,240]},
+};
+const PRESET_BASIC = ['Standing', 'Arms crossed', 'Hands on hips', 'Flexing biceps', 'Hands in pockets', 'Waving', 'Boxing guard', 'Pointing sideways', 'Both arms up'];
+const PRESET_EMO = Object.keys(PRESETS).filter(n => !PRESET_BASIC.includes(n));
+const CANVAS_PRESETS = [['Custom',0,0],['832 × 1216 portrait',832,1216],['1216 × 832 landscape',1216,832],['1024 × 1024 square',1024,1024],
+  ['1920 × 1088 wide',1920,1088],['1088 × 1920 tall',1088,1920],['1344 × 768',1344,768],['768 × 1344',768,1344]];
+
+// fingers: base (lateral, forward), angle off forward (negative = thumb side), segment lengths; units at size 1
+const FINGERS = [{b:[-12,14],a:-35,l:[18,15,13]},{b:[-7,36],a:-6,l:[18,13,11]},{b:[0,38],a:0,l:[20,14,12]},{b:[7,36],a:6,l:[18,13,11]},{b:[13,32],a:12,l:[14,10,9]}];
+
+// 70-point face template (68 iBUG layout + 2 pupils) in normalized units; nose tip (index 30) is at y=0.12
+const FACE_T = (() => {
+  const P = [];
+  for (let i = 0; i <= 16; i++) { const t = (i - 8) / 8, a = Math.abs(t); P.push([0.93 * Math.sign(t) * Math.pow(a, 0.85), 0.95 - 1.15 * Math.pow(a, 1.6)]); }
+  for (let k = 0; k < 5; k++) P.push([-0.62 + k * 0.125, -0.5 - 0.09 * Math.sin(Math.PI * k / 4)]);
+  for (let k = 0; k < 5; k++) P.push([0.12 + k * 0.125, -0.5 - 0.09 * Math.sin(Math.PI * (4 - k) / 4)]);
+  [-0.30, -0.15, 0.0, 0.12].forEach(y => P.push([0, y]));
+  [-0.2, -0.1, 0, 0.1, 0.2].forEach((x, k) => P.push([x, 0.25 + (k === 2 ? 0.05 : k % 2 ? 0.03 : 0)]));
+  const ell = (cx, cy, rx, ry, angs) => angs.forEach(a => P.push([cx + rx * Math.cos(a * Math.PI / 180), cy - ry * Math.sin(a * Math.PI / 180)]));
+  ell(-0.36, -0.28, 0.15, 0.06, [180, 120, 60, 0, -60, -120]);
+  ell(0.36, -0.28, 0.15, 0.06, [180, 120, 60, 0, -60, -120]);
+  ell(0, 0.55, 0.33, 0.12, [180, 150, 120, 90, 60, 30, 0, -30, -60, -90, -120, -150]);
+  ell(0, 0.55, 0.2, 0.05, [180, 135, 90, 45, 0, -45, -90, -135]);
+  P.push([-0.36, -0.28], [0.36, -0.28]);
+  return P;
+})();
+const FACE_SWAP = (() => {
+  const m = Array.from({length: 70}, (_, i) => i);
+  const pair = (a, b) => { m[a] = b; m[b] = a; };
+  for (let i = 0; i < 8; i++) pair(i, 16 - i);
+  for (let k = 0; k < 5; k++) pair(17 + k, 26 - k);
+  pair(31, 35); pair(32, 34);
+  pair(36, 45); pair(37, 44); pair(38, 43); pair(39, 42); pair(40, 47); pair(41, 46);
+  pair(48, 54); pair(49, 53); pair(50, 52); pair(55, 59); pair(56, 58);
+  pair(60, 64); pair(61, 63); pair(65, 67); pair(68, 69);
+  return m;
+})();
+// face polylines for on-screen guides: [from, to, closed]
+const FACE_LINES = [[0,16,false],[17,21,false],[22,26,false],[27,30,false],[31,35,false],[36,41,true],[42,47,true],[48,59,true],[60,67,true]];
+
+// rough 3-D face for head turn / nod: z = bulge of an ellipsoid plus a nose bump
+const FACE3 = FACE_T.map(([x, y], i) => {
+  let z = 0.85 * Math.sqrt(Math.max(0, 1 - (x / 1.05) ** 2 - ((y - 0.05) / 1.15) ** 2));
+  if (i >= 27 && i <= 30) z += 0.12 * (i - 26); else if (i >= 31 && i <= 35) z += (i === 33 ? 0.36 : 0.30);
+  return [x, y, z];
+});
+const EARS3 = [[-0.95, 0, 0], [0.95, 0, 0]];
+const EXPR0 = {yaw: 0, pitch: 0, roll: 0, scale: 100, hx: 0, hy: 0, open: 0, smile: 0, mouthW: 100, eyeA: 100, eyeB: 100, gx: 0, gy: 0, brow: 0, tilt: 0, asym: 0, smirk: 0};
+const EXPR_KEYS = Object.keys(EXPR0);
+const EXPR_UI = [
+  ['Head', [['yaw', 'Turn head ← →', -90, 90, '°'], ['pitch', 'Nod down ↔ up', -35, 35, '°'], ['roll', 'Tilt', -45, 45, '°'], ['scale', 'Head size', 50, 200, '%']]],
+  ['Mouth', [['open', 'Open', 0, 100, '%'], ['smile', 'Frown ↔ smile', -100, 100, ''], ['mouthW', 'Width', 50, 150, '%'], ['smirk', 'Smirk left ↔ right', -100, 100, '']]],
+  ['Eyes', [['eyeA', 'Eye (image left)', 0, 150, '%'], ['eyeB', 'Eye (image right)', 0, 150, '%'], ['gx', 'Look left ↔ right', -100, 100, ''], ['gy', 'Look down ↔ up', -100, 100, '']]],
+  ['Brows', [['brow', 'Lower ↔ raise', -100, 100, ''], ['tilt', 'Sad ↔ angry', -100, 100, ''], ['asym', 'One brow left ↔ right', -100, 100, '']]],
+];
+const EXPR_GROUPS = [
+  ['Basic', {
+    'Neutral': {},
+    'Smile': {smile: 55, brow: 10, eyeA: 90, eyeB: 90},
+    'Laugh': {smile: 80, open: 70, eyeA: 55, eyeB: 55, brow: 25},
+    'Surprised': {open: 80, mouthW: 70, eyeA: 150, eyeB: 150, brow: 80},
+    'Angry': {tilt: 80, brow: -20, smile: -40, open: 15, eyeA: 85, eyeB: 85},
+    'Sad': {tilt: -80, brow: 20, smile: -55, eyeA: 85, eyeB: 85, gy: -20},
+    'Wink': {eyeA: 0, smile: 40},
+    'Shout': {open: 100, mouthW: 90, tilt: 60, brow: -10, eyeA: 90, eyeB: 90, smile: -10},
+    'Sleepy': {eyeA: 25, eyeB: 25, open: 10, brow: -10, gy: -30},
+  }],
+  ['Happy', {
+    'Joy': {smile: 90, open: 25, eyeA: 70, eyeB: 70, brow: 35, tilt: -10},
+    'Delighted': {smile: 100, open: 60, eyeA: 110, eyeB: 110, brow: 60},
+    'Excited': {smile: 85, open: 50, eyeA: 130, eyeB: 130, brow: 70},
+    'Relieved': {eyeA: 35, eyeB: 35, smile: 35, brow: 15, open: 10},
+    'Dreamy': {smile: 40, eyeA: 55, eyeB: 55, brow: 15, gy: 45, tilt: -10},
+    'Love-struck': {smile: 70, eyeA: 60, eyeB: 60, brow: 30, gy: 25, tilt: -20},
+    'Kiss': {mouthW: 55, open: 18, eyeA: 80, eyeB: 80, brow: 15},
+    'Cheeky wink': {eyeA: 0, smile: 60, smirk: 40, brow: 20},
+  }],
+  ['Angry & disgust', {
+    'Furious': {tilt: 100, brow: -35, smile: -60, open: 55, eyeA: 80, eyeB: 80, mouthW: 120},
+    'Annoyed': {tilt: 55, brow: -15, smile: -35, eyeA: 75, eyeB: 75, gy: -10},
+    'Determined': {tilt: 65, brow: -10, smile: -10, eyeA: 90, eyeB: 90, mouthW: 105},
+    'Disgust': {tilt: 40, brow: -30, smile: -55, mouthW: 80, eyeA: 60, eyeB: 60, smirk: 30},
+    'Sneer': {smirk: 80, tilt: 40, smile: -10, open: 15, brow: -10, asym: -30},
+    'Evil grin': {smile: 100, tilt: 70, eyeA: 80, eyeB: 80, smirk: 30},
+  }],
+  ['Fear & shock', {
+    'Terrified': {open: 70, mouthW: 80, eyeA: 150, eyeB: 150, brow: 100, tilt: -60, smile: -20},
+    'Worried': {tilt: -70, brow: 25, smile: -35, eyeA: 100, eyeB: 100, gy: 10},
+    'Shocked': {open: 100, mouthW: 75, eyeA: 150, eyeB: 150, brow: 100},
+    'Disbelief': {open: 35, eyeA: 130, eyeB: 130, brow: 70, smile: -15, asym: 40},
+  }],
+  ['Sad & hurt', {
+    'Crying': {tilt: -90, brow: 10, smile: -85, open: 45, eyeA: 25, eyeB: 25, mouthW: 110},
+    'Heartbroken': {tilt: -100, brow: 30, smile: -70, eyeA: 45, eyeB: 45, gy: -30},
+    'Pleading': {tilt: -100, brow: 60, eyeA: 130, eyeB: 130, smile: -10, gy: 40, open: 5},
+    'Pain': {tilt: -70, eyeA: 20, eyeB: 20, open: 60, smile: -70, mouthW: 110},
+    'Embarrassed': {smile: 25, tilt: -40, brow: 30, eyeA: 80, eyeB: 80, gx: -40, gy: -40},
+    'Pout': {smile: -60, mouthW: 60, open: 10, eyeA: 95, eyeB: 95, brow: -5},
+  }],
+  ['Cool & thinking', {
+    'Smug': {smirk: 70, brow: 10, asym: 30, eyeA: 70, eyeB: 70, smile: 25},
+    'Skeptical': {asym: 80, brow: 10, smile: -15, eyeA: 70, eyeB: 85, smirk: -20},
+    'Confused': {asym: 60, tilt: -20, brow: 20, smile: -15, eyeA: 100, eyeB: 100, gx: 25, gy: 10},
+    'Pondering': {brow: 30, smile: -10, gx: -35, gy: 35, asym: 25},
+    'Bored': {eyeA: 45, eyeB: 45, brow: -25, smile: -10, gy: -20, mouthW: 90},
+    'Yawn': {open: 100, eyeA: 15, eyeB: 15, mouthW: 90, brow: 20},
+  }],
+];
+const EXPR_PRESETS = Object.assign({}, ...EXPR_GROUPS.map(g => g[1]));
+const HEAD_KEYS = ['yaw', 'pitch', 'roll', 'scale', 'hx', 'hy'], FACE_KEYS = EXPR_KEYS.filter(k => !HEAD_KEYS.includes(k));
+const PROPS = [['sh', 'Shoulders'], ['hip', 'Hips'], ['torso', 'Torso'], ['arm', 'Arms'], ['leg', 'Legs'], ['head', 'Head']];
+
+// ---- parametric hand (type 3). c = curl 0..100 for thumb, index, middle, ring, pinky ----
+const HAND0 = {c: [12, 12, 12, 12, 12], spread: 10, out: 0, bend: 0, turn: 0, size: 100};
+const newHand = () => Object.assign({}, HAND0, {c: HAND0.c.slice()});
+const newHands = () => ({r: newHand(), l: newHand()});   // r = person's right hand (image left), l = left hand (image right)
+const HAND_UI = [
+  ['c0', 'Thumb curl', 0, 100, '%'], ['c1', 'Index curl', 0, 100, '%'], ['c2', 'Middle curl', 0, 100, '%'], ['c3', 'Ring curl', 0, 100, '%'], ['c4', 'Pinky curl', 0, 100, '%'],
+  ['spread', 'Fingers apart', -60, 100, ''], ['out', 'Thumb out ↔ in', -100, 100, ''], ['bend', 'Wrist bend', -90, 90, '°'], ['turn', 'Palm turn', -80, 80, '°'], ['size', 'Hand size', 50, 200, '%'],
+];
+const HAND_GROUPS = [
+  ['Basic', {
+    'Relaxed': {c: [12, 12, 12, 12, 12], spread: 10, out: 0},
+    'Open': {c: [0, 0, 0, 0, 0], spread: 45, out: 25},
+    'Flat': {c: [0, 0, 0, 0, 0], spread: -40, out: -20},
+    'Fist': {c: [90, 100, 100, 100, 100], spread: 0, out: 0},
+  }],
+  ['Gestures', {
+    'Point': {c: [80, 0, 100, 100, 100], spread: 0, out: 0},
+    'Peace': {c: [80, 0, 0, 100, 100], spread: 70, out: 0},
+    'Thumbs up': {c: [0, 100, 100, 100, 100], spread: 0, out: 70},
+    'OK': {c: [55, 60, 0, 0, 0], spread: 35, out: 10},
+    'Rock': {c: [70, 0, 100, 100, 0], spread: 60, out: 0},
+    'Love sign': {c: [0, 0, 100, 100, 0], spread: 60, out: 60},
+    'Call me': {c: [0, 100, 100, 100, 0], spread: 60, out: 100},
+    'Gun': {c: [0, 0, 100, 100, 100], spread: 0, out: 40},
+    'Crossed fingers': {c: [90, 0, 0, 100, 100], spread: -60, out: 0},
+    'Three': {c: [90, 0, 0, 0, 100], spread: 30, out: 0},
+    'Beckon': {c: [70, 55, 100, 100, 100], spread: 0, out: 0},
+    'Pinch': {c: [50, 55, 40, 40, 40], spread: 0, out: 0},
+    'Stop palm': {c: [0, 0, 0, 0, 0], spread: -60, out: -30},
+  }],
+  ['Emotional', {
+    'Clenched (rage)': {c: [100, 100, 100, 100, 100], spread: 0, out: -20},
+    'Tense claw (angry)': {c: [60, 70, 70, 70, 70], spread: 30, out: 20},
+    'Trembling (fear)': {c: [40, 45, 45, 45, 45], spread: 40, out: 20},
+    'Wide open (shock)': {c: [0, 0, 0, 0, 0], spread: 100, out: 60},
+    'Limp (sad)': {c: [30, 35, 40, 45, 50], spread: -10, out: 0},
+    'Pleading': {c: [20, 0, 0, 0, 0], spread: -60, out: -20},
+    'Reaching': {c: [30, 35, 35, 35, 35], spread: 90, out: 40},
+    'Gentle cup': {c: [35, 40, 40, 40, 40], spread: 20, out: 30},
+    'Nervous': {c: [60, 60, 70, 80, 80], spread: 0, out: 0},
+    'Claw': {c: [45, 55, 55, 55, 55], spread: 60, out: 10},
+    'Calm': {c: [8, 8, 8, 8, 8], spread: 0, out: 0},
+  }],
+];
+const HAND_PRESETS = Object.assign({}, ...HAND_GROUPS.map(g => g[1]));
+// one-click emotions for type-3 people: body pose + face + both hands + head angle
+const EMOTIONS = {
+  'Joy': {body: 'Cheer (arms up)', face: 'Joy', head: {pitch: 12}, r: 'Wide open (shock)', l: 'Wide open (shock)'},
+  'Triumph': {body: 'Victory (fists up)', face: 'Laugh', head: {pitch: 15}, r: 'Fist', l: 'Fist'},
+  'Excitement': {body: 'Dancing', face: 'Excited', head: {roll: 6}, r: 'Open', l: 'Open'},
+  'Laughter': {body: 'Laughing (hands on belly)', face: 'Laugh', head: {pitch: 18, roll: -6}, r: 'Relaxed', l: 'Relaxed'},
+  'Welcome': {body: 'Open arms (welcome)', face: 'Smile', head: {}, r: 'Open', l: 'Open'},
+  'Love': {body: 'Hand on heart', face: 'Love-struck', head: {roll: -8, pitch: 4}, r: 'Flat', l: 'Relaxed'},
+  'Pride': {body: 'Hands on hips', face: 'Smug', head: {pitch: 8, roll: -5}, r: 'Relaxed', l: 'Relaxed'},
+  'Rage': {body: 'Rage (fists down)', face: 'Furious', head: {pitch: -8, hy: 4}, r: 'Clenched (rage)', l: 'Clenched (rage)'},
+  'Disgust': {body: 'Arms crossed', face: 'Disgust', head: {pitch: 6, roll: 6}, r: 'Tense claw (angry)', l: 'Tense claw (angry)'},
+  'Fear': {body: 'Cowering (fear)', face: 'Terrified', head: {roll: 8, pitch: 4}, r: 'Trembling (fear)', l: 'Trembling (fear)'},
+  'Surprise': {body: 'Hands up (surprised)', face: 'Shocked', head: {pitch: 6}, r: 'Wide open (shock)', l: 'Wide open (shock)'},
+  'Sadness': {body: 'Slumped (sad)', face: 'Crying', head: {pitch: -22, hy: 6}, r: 'Limp (sad)', l: 'Limp (sad)'},
+  'Despair': {body: 'Hands on face (despair)', face: 'Heartbroken', head: {pitch: -15, hy: 4}, r: 'Claw', l: 'Claw'},
+  'Pleading': {body: 'Pleading (hands out)', face: 'Pleading', head: {roll: 8, pitch: 6}, r: 'Gentle cup', l: 'Gentle cup'},
+  'Prayer': {body: 'Praying (hands together)', face: 'Worried', head: {pitch: -8}, r: 'Flat', l: 'Flat'},
+  'Shyness': {body: 'Shy (hands together)', face: 'Embarrassed', head: {pitch: -12, roll: 8}, r: 'Nervous', l: 'Nervous'},
+  'Thinking': {body: 'Thinking (hand on chin)', face: 'Pondering', head: {roll: -8, pitch: 4}, r: 'Calm', l: 'Calm'},
+  'Confusion': {body: 'Shrug (palms out)', face: 'Confused', head: {roll: 10}, r: 'Open', l: 'Open'},
+  'Boredom': {body: 'Standing', face: 'Bored', head: {pitch: -8, roll: 8}, r: 'Limp (sad)', l: 'Limp (sad)'},
+  'Determination': {body: 'Salute', face: 'Determined', head: {pitch: 4}, r: 'Stop palm', l: 'Clenched (rage)'},
+  'Defence': {body: 'Defensive (guard up)', face: 'Worried', head: {roll: 6}, r: 'Stop palm', l: 'Stop palm'},
+};
+const FLEX = [85, 100, 70];          // finger joint flexion (degrees) at 100% curl: knuckle, middle, tip
+const THUMB_FLEX = [30, 30, 25];
+function genHand(p, side) {
+  const h = p.hands[side], w = p.pts[side === 'r' ? 4 : 7], el = p.pts[side === 'r' ? 3 : 6];
+  let fx = w[0] - el[0], fy = w[1] - el[1]; const L = Math.hypot(fx, fy);
+  if (L < 1e-6) { fx = 0; fy = 1; } else { fx /= L; fy /= L; }
+  const ux = -fy, uy = fx, sg = side === 'r' ? 1 : -1, sc = p.sc * h.size / 100;
+  const tau = h.turn * D2R, ct = Math.cos(tau), st = Math.sin(tau), beta = h.bend * D2R, cb = Math.cos(beta), sb = Math.sin(beta);
+  const spr = 1 + h.spread / 100 * 1.5;
+  const place = (X, Y, Z) => {
+    const lx = (X * ct + Z * st) * sg, px = (ux * lx + fx * Y) * sc, py = (uy * lx + fy * Y) * sc;
+    return [w[0] + px * cb - py * sb, w[1] + px * sb + py * cb];
+  };
+  const pts = [[w[0], w[1]]];
+  FINGERS.forEach((F, fi) => {
+    const c = h.c[fi] / 100; let X = F.b[0], Y = F.b[1], Z = 0, phi = 0;
+    const a = (fi === 0 ? F.a - h.out * 0.3 + c * 60 : F.a * spr) * D2R;
+    pts.push(place(X, Y, Z));
+    for (let k = 0; k < 3; k++) {
+      phi += (fi === 0 ? THUMB_FLEX[k] : FLEX[k]) * c; const l = F.l[k], pr = phi * D2R;
+      X += Math.sin(a) * Math.cos(pr) * l; Y += Math.cos(a) * Math.cos(pr) * l; Z += Math.sin(pr) * l;
+      pts.push(place(X, Y, Z));
+    }
+  });
+  return pts;
+}
+function regenHands(p) {
+  if (p.type !== 'expr') return;
+  if (!p.hands) p.hands = newHands();
+  p.rh = genHand(p, 'r'); p.lh = genHand(p, 'l');
+}
+// curl (0..100) that puts a non-thumb fingertip at distance s (in size-1 units) along the finger from its knuckle
+function curlFromReach(fi, s) {
+  const F = FINGERS[fi]; let best = 0;
+  for (let c = 0; c <= 100; c++) {
+    let phi = 0, y = 0; for (let k = 0; k < 3; k++) { phi += FLEX[k] * c / 100; y += F.l[k] * Math.cos(phi * D2R); }
+    if (y >= s) best = c; else break;
+  }
+  return best;
+}
+const mirrorHand = h => ({c: h.c.slice(), spread: h.spread, out: h.out, bend: -h.bend, turn: -h.turn, size: h.size});
+
+// ---------- state ----------
+const state = {
+  canvas: {w: 1024, h: 1024},
+  bg: {img: null, file: null, dataUrl: null, path: null, fit: 'cover', fade: 60},
+  set: {thick: 8, dot: 5, exp: {look: 'editor', own: true, labels: true, enlarge: true, bg: 'photo', v: 2}, labels: true, mag: true, zoom: 2.2, zv: 2, hz: 1.6},
+  people: [], sel: null, nextId: 1,
+};
+const SRV = {on: false};
+let undoStack = [], redoStack = [], drag = null, hover = null, saveTimer = 0, autoTimer = 0, handSel = 'r';
+const KEY = 'pose-editor-local-v2';
+const UI = {prop: {}, expr: {}, hand: {}};
+
+// ---------- geometry helpers ----------
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const byId = id => state.people.find(p => p.id === id);
+const sel = () => byId(state.sel);
+const hipMid = p => [(p.pts[8][0] + p.pts[11][0]) / 2, (p.pts[8][1] + p.pts[11][1]) / 2];
+const feetMid = p => [(p.pts[10][0] + p.pts[13][0]) / 2, (p.pts[10][1] + p.pts[13][1]) / 2];
+const allArrays = p => [p.pts, p.lh, p.rh, p.face].filter(Boolean);
+function mapPoints(p, fn) { allArrays(p).forEach(arr => arr.forEach(q => { const r = fn(q); q[0] = r[0]; q[1] = r[1]; })); }
+function shiftAll(p, dx, dy) { mapPoints(p, q => [q[0] + dx, q[1] + dy]); }
+function shiftSome(arr, idx, dx, dy) { idx.forEach(i => { arr[i][0] += dx; arr[i][1] += dy; }); }
+function shiftArr(arr, dx, dy) { arr.forEach(q => { q[0] += dx; q[1] += dy; }); }
+function transformAbout(p, c, s, rotRad) {
+  const co = Math.cos(rotRad), si = Math.sin(rotRad);
+  mapPoints(p, q => { const x = (q[0] - c[0]) * s, y = (q[1] - c[1]) * s; return [c[0] + x * co - y * si, c[1] + x * si + y * co]; });
+}
+function centroid(arr) { let x = 0, y = 0; arr.forEach(q => { x += q[0]; y += q[1]; }); return [x / arr.length, y / arr.length]; }
+
+function build(preset, neck, sc) {
+  const off = Object.assign({}, BASE, PRESETS[preset] || {});
+  return Array.from({length: 18}, (_, i) => [neck[0] + off[i][0] * sc, neck[1] + off[i][1] * sc]);
+}
+function makeHand(p, side) {
+  const w = p.pts[side === 'r' ? 4 : 7], el = p.pts[side === 'r' ? 3 : 6];
+  let fx = w[0] - el[0], fy = w[1] - el[1];
+  const L = Math.hypot(fx, fy);
+  if (L < 1e-6) { fx = 0; fy = 1; } else { fx /= L; fy /= L; }
+  const ux = -fy, uy = fx, sg = side === 'r' ? 1 : -1, sc = p.sc;
+  const at = (x, y) => [w[0] + (ux * x + fx * y) * sc, w[1] + (uy * x + fy * y) * sc];
+  const pts = [[w[0], w[1]]];
+  for (const F of FINGERS) {
+    let x = F.b[0] * sg, y = F.b[1];
+    pts.push(at(x, y));
+    const dx = Math.sin(F.a * D2R) * sg, dy = Math.cos(F.a * D2R);
+    for (const len of F.l) { x += dx * len; y += dy * len; pts.push(at(x, y)); }
+  }
+  return pts;
+}
+function makeFace(p) {
+  const nose = p.pts[0], sc = p.sc;
+  const ang = Math.atan2(p.pts[15][1] - p.pts[14][1], p.pts[15][0] - p.pts[14][0]);
+  const co = Math.cos(ang), si = Math.sin(ang);
+  return FACE_T.map(([x, y]) => { const lx = x * 28 * sc, ly = (y - 0.12) * 28 * sc; return [nose[0] + lx * co - ly * si, nose[1] + lx * si + ly * co]; });
+}
+
+// ---- parametric face (type 3) ----
+const SMILE_W = {48: 1, 49: .6, 50: .25, 52: .25, 53: .6, 54: 1, 55: .6, 56: .25, 58: .25, 59: .6, 60: 1, 61: .5, 63: .5, 64: 1, 65: .5, 67: .5};
+function deformFace(e) {
+  const P = FACE3.map(q => q.slice());
+  const open = e.open / 100, smile = e.smile / 100, mw = e.mouthW / 100;
+  for (let i = 48; i <= 67; i++) P[i][0] *= mw;
+  for (const k in SMILE_W) { const i = +k, w = SMILE_W[k]; P[i][1] -= 0.14 * smile * w; P[i][0] += Math.sign(P[i][0]) * 0.05 * smile * w; P[i][1] -= 0.10 * (e.smirk / 100) * w * Math.sign(P[i][0]); }
+  const lowIn = {65: .8, 66: 1, 67: .8}, lowOut = {55: .3, 56: .6, 57: 1, 58: .6, 59: .3};
+  for (const k in lowIn) P[+k][1] += 0.2 * open * lowIn[k];
+  for (const k in lowOut) P[+k][1] += 0.22 * open * lowOut[k];
+  for (let i = 3; i <= 13; i++) P[i][1] += 0.14 * open * Math.max(0, 1 - Math.abs(i - 8) / 5);
+  const cy = -0.28;
+  [37, 38, 40, 41].forEach(i => { P[i][1] = cy + (P[i][1] - cy) * e.eyeA / 100; });
+  [43, 44, 46, 47].forEach(i => { P[i][1] = cy + (P[i][1] - cy) * e.eyeB / 100; });
+  [68, 69].forEach(i => { P[i][0] += 0.075 * e.gx / 100; P[i][1] -= 0.035 * e.gy / 100; });
+  for (let i = 17; i <= 26; i++) {
+    P[i][1] -= 0.12 * e.brow / 100;
+    P[i][1] += 0.10 * (e.asym / 100) * (i <= 21 ? 1 : -1);
+    const t = i <= 21 ? (i - 17) / 2 - 1 : 1 - (i - 22) / 2;
+    P[i][1] += 0.08 * (e.tilt / 100) * t;
+  }
+  return P;
+}
+function regenExpr(p) {
+  const e = p.expr, S = 28 * p.sc * e.scale / 100, base = (p.rot || 0) * D2R, n = p.pts[1];
+  const cb = Math.cos(base), sb = Math.sin(base), ox = e.hx * p.sc, oy = (-63.4 + e.hy) * p.sc;
+  const Hc = [n[0] + ox * cb - oy * sb, n[1] + ox * sb + oy * cb];
+  const yaw = e.yaw * D2R, pit = e.pitch * D2R, roll = e.roll * D2R + base;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pit), sp = Math.sin(pit), cr = Math.cos(roll), sr = Math.sin(roll);
+  const proj = q => {
+    const x1 = q[0] * cy + q[2] * sy, z1 = -q[0] * sy + q[2] * cy;
+    const y1 = q[1] * cp - z1 * sp, z2 = q[1] * sp + z1 * cp;
+    return [Hc[0] + (x1 * cr - y1 * sr) * S, Hc[1] + (x1 * sr + y1 * cr) * S, z2];
+  };
+  const P3 = deformFace(e).map(proj), ears = EARS3.map(proj);
+  p.face = P3.map(q => [q[0], q[1]]);
+  const mean = (a, b) => { let x = 0, y = 0; for (let i = a; i <= b; i++) { x += P3[i][0]; y += P3[i][1]; } const k = b - a + 1; return [x / k, y / k]; };
+  const meanZ = (a, b) => { let z = 0; for (let i = a; i <= b; i++) z += P3[i][2]; return z / (b - a + 1); };
+  p.pts[0] = [P3[30][0], P3[30][1]]; p.pts[14] = mean(36, 41); p.pts[15] = mean(42, 47);
+  p.pts[16] = [ears[0][0], ears[0][1]]; p.pts[17] = [ears[1][0], ears[1][1]];
+  const hid = [];
+  if (ears[0][2] < -0.5) hid.push(16);
+  if (ears[1][2] < -0.5) hid.push(17);
+  if (meanZ(36, 41) < 0) hid.push(14);
+  if (meanZ(42, 47) < 0) hid.push(15);
+  p.hid = hid;
+}
+function rebuildExtras(p) {
+  if (p.type === 'body') { p.lh = p.rh = p.face = null; p.hid = []; return; }
+  if (p.type === 'expr') { p.expr = Object.assign({}, EXPR0, p.expr || {}); p.hands = p.hands || newHands(); regenHands(p); regenExpr(p); return; }
+  p.lh = makeHand(p, 'l'); p.rh = makeHand(p, 'r'); p.face = makeFace(p); p.hid = [];
+}
+const afterBody = p => { if (p.type === 'expr') { regenExpr(p); regenHands(p); } };
+function faceHandle(p) {
+  const c = centroid(p.face), j = p.face[16], d = [j[0] - c[0], j[1] - c[1]], L = Math.hypot(d[0], d[1]) || 1;
+  return [j[0] + d[0] / L * 26, j[1] + d[1] / L * 26];
+}
+
+// ---- proportions (all keep the pose; each slider is relative to its previous value) ----
+const ARM = {r: {s: 2, e: 3, w: 4, h: 'rh'}, l: {s: 5, e: 6, w: 7, h: 'lh'}};
+const LEG = {r: {s: 8, e: 9, w: 10}, l: {s: 11, e: 12, w: 13}};
+function limbScale(p, a, f, hand) {
+  const s = p.pts[a.s], e = p.pts[a.e], w = p.pts[a.w];
+  const ne = [s[0] + (e[0] - s[0]) * f, s[1] + (e[1] - s[1]) * f];
+  const nw = [ne[0] + (w[0] - e[0]) * f, ne[1] + (w[1] - e[1]) * f];
+  if (hand && p[hand]) shiftArr(p[hand], nw[0] - w[0], nw[1] - w[1]);
+  p.pts[a.e] = ne; p.pts[a.w] = nw;
+}
+function limbShift(p, a, dx, dy, hand) { [a.e, a.w].forEach(i => { p.pts[i][0] += dx; p.pts[i][1] += dy; }); if (hand && p[hand]) shiftArr(p[hand], dx, dy); }
+const PROP_FN = {
+  sh(p, f) { const n = p.pts[1]; for (const k of ['r', 'l']) { const a = ARM[k], q = p.pts[a.s], nx = n[0] + (q[0] - n[0]) * f, ny = n[1] + (q[1] - n[1]) * f; const dx = nx - q[0], dy = ny - q[1]; q[0] = nx; q[1] = ny; limbShift(p, a, dx, dy, a.h); } },
+  hip(p, f) { const m = hipMid(p); for (const k of ['r', 'l']) { const a = LEG[k], q = p.pts[a.s], nx = m[0] + (q[0] - m[0]) * f, ny = m[1] + (q[1] - m[1]) * f; const dx = nx - q[0], dy = ny - q[1]; q[0] = nx; q[1] = ny; limbShift(p, a, dx, dy, null); } },
+  torso(p, f) { const n = p.pts[1], m = hipMid(p), dx = (m[0] - n[0]) * (f - 1), dy = (m[1] - n[1]) * (f - 1); shiftSome(p.pts, [8, 9, 10, 11, 12, 13], dx, dy); },
+  arm(p, f) { limbScale(p, ARM.r, f, 'rh'); limbScale(p, ARM.l, f, 'lh'); },
+  leg(p, f) { limbScale(p, LEG.r, f, null); limbScale(p, LEG.l, f, null); },
+  head(p, f) {
+    if (p.type === 'expr') { p.expr.scale = Math.max(30, Math.min(300, p.expr.scale * f)); return; }
+    const c = centroid([0, 14, 15, 16, 17].map(i => p.pts[i]));
+    const sc = q => { q[0] = c[0] + (q[0] - c[0]) * f; q[1] = c[1] + (q[1] - c[1]) * f; };
+    [0, 14, 15, 16, 17].forEach(i => sc(p.pts[i])); if (p.face) p.face.forEach(sc);
+  },
+};
+
+// ---- creating people ----
+function defaultScale() { return state.canvas.h * 0.72 / 700; }
+function neckY(sc) { return state.canvas.h * 0.14 + 95 * sc; }
+function nextColor() { const used = new Set(state.people.map(p => p.color)); return PALETTE.find(c => !used.has(c)) || PALETTE[state.people.length % PALETTE.length]; }
+function freeX() {
+  const w = state.canvas.w; let best = w / 2, bd = -1;
+  for (let k = 1; k <= 9; k++) { const x = w * k / 10; const d = Math.min(Infinity, ...state.people.map(p => Math.abs(p.pts[1][0] - x))); if (d > bd) { bd = d; best = x; } }
+  return best;
+}
+const newProps = () => ({sh: 100, hip: 100, torso: 100, arm: 100, leg: 100, head: 100});
+function makePerson(opts) {
+  const sc = defaultScale();
+  const p = {id: state.nextId++, name: opts.name, color: opts.color || nextColor(), type: opts.type || 'body', visible: true, locked: false, fade: 100,
+    size: 100, rot: 0, sc, prop: newProps(), expr: null, hands: null, hid: [],
+    pts: build(opts.preset || 'Standing', [opts.x ?? freeX(), neckY(sc)], sc), lh: null, rh: null, face: null};
+  rebuildExtras(p);
+  return p;
+}
+
+// ---------- drawing ----------
+function hsv(h) {
+  const i = Math.floor(h * 6), f = h * 6 - i, q = 1 - f, t = f;
+  const [r, g, b] = [[1, t, 0], [q, 1, 0], [0, 1, t], [0, q, 1], [t, 0, 1], [1, 0, q]][i % 6];
+  return `rgb(${r * 255 | 0},${g * 255 | 0},${b * 255 | 0})`;
+}
+function drawBackground(c, w, h, alpha) {
+  const im = state.bg.img; if (!im) return;
+  c.save(); c.globalAlpha = alpha;
+  const iw = im.naturalWidth, ih = im.naturalHeight;
+  if (state.bg.fit === 'stretch') c.drawImage(im, 0, 0, w, h);
+  else { const r = state.bg.fit === 'cover' ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih); const dw = iw * r, dh = ih * r; c.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh); }
+  c.restore();
+}
+function faceGuides(c, face, color, alpha, lw) {
+  c.save(); c.strokeStyle = color; c.globalAlpha = alpha; c.lineWidth = lw; c.lineJoin = 'round'; c.lineCap = 'round';
+  FACE_LINES.forEach(([a, b, cl]) => { c.beginPath(); c.moveTo(face[a][0], face[a][1]); for (let i = a + 1; i <= b; i++) c.lineTo(face[i][0], face[i][1]); if (cl) c.closePath(); c.stroke(); });
+  c.restore();
+}
+function drawPerson(c, p, o) {
+  const own = o.own, T = state.set.thick, D = state.set.dot, hid = new Set(p.hid || []);
+  c.save(); c.lineCap = 'round'; c.lineJoin = 'round';
+  // on screen, type-3 heads are decluttered: the face is drawn clearly and the head dots/lines (nose, eyes, ears) are left out
+  const scr3 = !!o.screen && p.type === 'expr', HEAD = [0, 14, 15, 16, 17];
+  if (p.type !== 'body' && p.face) {
+    if (scr3) {
+      if (!state.set.mag) {   // with the magnifier on, the enlarged face is drawn on top instead (one face only)
+        faceGuides(c, p.face, p.color, 0.95, Math.max(1.5, T * 0.22));
+        c.fillStyle = '#fff'; const r = Math.max(1.3, D * 0.28);
+        for (const q of p.face) { c.beginPath(); c.arc(q[0], q[1], r, 0, 6.2832); c.fill(); }
+        c.fillStyle = p.color; c.strokeStyle = '#fff'; c.lineWidth = 1;
+        [68, 69].forEach(i => { c.beginPath(); c.arc(p.face[i][0], p.face[i][1], r + 1.5, 0, 6.2832); c.fill(); c.stroke(); });
+      }
+    } else {
+      c.fillStyle = own ? p.color : '#fff'; const r = Math.max(1.5, D * 0.38);
+      for (const q of p.face) { c.beginPath(); c.arc(q[0], q[1], r, 0, 6.2832); c.fill(); }
+    }
+  }
+  if (p.type !== 'body') for (const raw of [p.lh, p.rh]) {
+    if (!raw) continue;
+    const big = scr3 && state.set.mag, hand = big ? viewHand(raw) : raw;   // type 3 on screen: the hand is shown enlarged around the wrist
+    c.lineWidth = big ? Math.max(2.5, T * 0.42) : Math.max(2, T * 0.32);
+    HAND_EDGES.forEach(([a, b], i) => { c.strokeStyle = own ? p.color : hsv(i / HAND_EDGES.length); c.beginPath(); c.moveTo(hand[a][0], hand[a][1]); c.lineTo(hand[b][0], hand[b][1]); c.stroke(); });
+    c.fillStyle = own ? p.color : '#0000ff'; const r = big ? Math.max(3, D * 0.7) : Math.max(2, D * 0.5);
+    hand.forEach((q, i) => {
+      c.beginPath(); c.arc(q[0], q[1], r, 0, 6.2832); c.fill();
+      if (big && i % 4 === 0 && i > 0) { c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke(); }   // fingertips (the handles you drag) get a white rim
+    });
+  }
+  c.lineWidth = T;
+  LIMBS.forEach(([a, b], n) => {
+    if (hid.has(a) || hid.has(b)) return;
+    if (scr3 && (HEAD.includes(a) || HEAD.includes(b))) return;
+    c.strokeStyle = own ? p.color : `rgb(${COLORS[n].map(v => v * 0.6 | 0).join(',')})`;
+    c.beginPath(); c.moveTo(p.pts[a][0], p.pts[a][1]); c.lineTo(p.pts[b][0], p.pts[b][1]); c.stroke();
+  });
+  if (scr3 && p.face) { c.strokeStyle = p.color; c.lineWidth = T; c.beginPath(); c.moveTo(p.pts[1][0], p.pts[1][1]); c.lineTo(p.face[8][0], p.face[8][1]); c.stroke(); }
+  p.pts.forEach((q, i) => {
+    if (hid.has(i) || (scr3 && HEAD.includes(i))) return;
+    c.fillStyle = own ? p.color : `rgb(${COLORS[i].join(',')})`;
+    c.beginPath(); c.arc(q[0], q[1], D, 0, 6.2832); c.fill();
+    if (o.screen) { c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.5; c.stroke(); }
+  });
+  c.restore();
+}
+// draws a person at its own opacity (fade); renders into a small temporary canvas so overlaps don't darken
+let tmpCv = null;
+function drawPersonLayer(c, p, o) {
+  const a = (p.fade ?? 100) / 100 * (o.dim ? 0.75 : 1);
+  if (a >= 0.999) { drawPerson(c, p, o); return; }
+  const m = c.getTransform(), sx = m.a, sy = m.d;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  allArrays(p).forEach(arr => arr.forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }));
+  const pad = state.set.thick + state.set.dot + 8 + (o.screen && p.type === 'expr' ? 200 : 0); x0 -= pad; y0 -= pad; x1 += pad; y1 += pad;
+  const tw = Math.max(1, Math.ceil((x1 - x0) * sx)), th = Math.max(1, Math.ceil((y1 - y0) * sy));
+  if (!tmpCv) tmpCv = document.createElement('canvas');
+  if (tmpCv.width !== tw || tmpCv.height !== th) { tmpCv.width = tw; tmpCv.height = th; }
+  const t = tmpCv.getContext('2d'); t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, tw, th); t.setTransform(sx, 0, 0, sy, -x0 * sx, -y0 * sy);
+  drawPerson(t, p, o);
+  c.save(); c.globalAlpha = a; c.drawImage(tmpCv, 0, 0, tw, th, x0, y0, tw / sx, th / sy); c.restore();
+}
+// type-3 faces and hands are shown enlarged right on the skeleton (screen only): one face / hand, centered on the real one
+const magOn = p => state.set.mag && p.type === 'expr' && !!p.face;
+const viewHand = hand => { const w = hand[0], z = state.set.hz; return hand.map(q => [w[0] + (q[0] - w[0]) * z, w[1] + (q[1] - w[1]) * z]); };
+const viewTip = (p, h, i) => (magOn(p) ? viewHand(p[h])[i] : p[h][i]);
+function magGeom(p) {
+  const f = p.face; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  f.forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
+  const z = state.set.zoom, hx = (x0 + x1) / 2, hy = (y0 + y1) / 2;
+  return {cx: hx, cy: hy, hx, hy, z, rr: Math.max(x1 - x0, y1 - y0) * z / 2 * 1.05 + 4};
+}
+// where a point of a type-3 head is shown on screen
+function viewPt(p, q) { if (!magOn(p)) return q; const g = magGeom(p); return [g.cx + (q[0] - g.hx) * g.z, g.cy + (q[1] - g.hy) * g.z]; }
+function drawMagnifier(c, p, dim, g) {
+  const f = p.face, m = q => [g.cx + (q[0] - g.hx) * g.z, g.cy + (q[1] - g.hy) * g.z];
+  c.save(); c.globalAlpha = dim ? 0.85 : 1;
+  c.beginPath(); c.arc(g.cx, g.cy, g.rr, 0, 6.2832); c.fillStyle = 'rgba(0,0,0,.82)'; c.fill();
+  c.lineWidth = 3; c.strokeStyle = p.color; c.stroke();
+  c.save(); c.beginPath(); c.arc(g.cx, g.cy, g.rr - 2, 0, 6.2832); c.clip();
+  const mf = f.map(m);
+  faceGuides(c, mf, p.color, 1, Math.max(2.5, g.rr / 38));
+  c.fillStyle = '#fff'; const r = Math.max(2.6, g.rr / 30);
+  mf.forEach(q => { c.beginPath(); c.arc(q[0], q[1], r, 0, 6.2832); c.fill(); });
+  c.fillStyle = p.color; c.strokeStyle = '#fff'; c.lineWidth = 2;
+  [68, 69].forEach(i => { c.beginPath(); c.arc(mf[i][0], mf[i][1], r * 1.9, 0, 6.2832); c.fill(); c.stroke(); });
+  c.restore(); c.restore();
+}
+function targetPos(h, p) {
+  if (h.kind === 'move') return hipMid(p);
+  if (h.kind === 'joint') return h.i === 0 ? viewPt(p, p.pts[0]) : p.pts[h.i];
+  if (h.kind === 'finger') return p[h.h][h.i];
+  if (h.kind === 'handtip') return viewTip(p, h.h, h.i);
+  return faceHandle(p);
+}
+function drawLabels(c, w, mags, lockedTag) {
+  const fs = Math.max(14, Math.round(w / 60));
+  for (const p of state.people) {
+    if (!p.visible) continue;
+    const mg = mags.get(p.id);
+    const top = mg ? mg.cy - mg.rr - 6 : Math.min(...p.pts.map(q => q[1])) - (p.type === 'body' ? 18 : 34);
+    c.font = `600 ${fs}px sans-serif`; c.textAlign = 'center';
+    if (p.label === false) continue;
+    const label = p.name + (lockedTag && p.locked ? ' (locked)' : ''), tw = c.measureText(label).width + 12, x = p.pts[1][0], y = Math.max(fs + 4, top);
+    c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(x - tw / 2, y - fs, tw, fs + 6);
+    c.fillStyle = p.locked && lockedTag ? '#bbb' : p.color; c.fillText(label, x, y);
+  }
+}
+// one renderer for the editor AND the exported image, so they can look the same
+// o: bg 'black' | 'photo' | 'clear'; own = my colors; editorLook = enlarged faces/hands + rims; labels; dim = fade non-selected (editor only)
+function drawScene(c, w, h, o) {
+  if (o.bg === 'clear') c.clearRect(0, 0, w, h);
+  else { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); if (o.bg === 'photo') drawBackground(c, w, h, state.bg.fade / 100); }
+  const z = state.people.slice().reverse(), mags = new Map();   // first in the list is in front
+  for (const p of z) if (p.visible) drawPersonLayer(c, p, {screen: !!o.editorLook, own: !!o.own, dim: !!o.dim && p.id !== state.sel});
+  if (o.editorLook) for (const p of z) if (p.visible && magOn(p)) { const g = magGeom(p); mags.set(p.id, g); drawMagnifier(c, p, !!o.dim && p.id !== state.sel, g); }
+  if (o.labels) drawLabels(c, w, mags, !!o.dim);
+  return mags;
+}
+function draw() {
+  const {w, h} = state.canvas, c = ctx;
+  drawScene(c, w, h, {bg: 'photo', own: true, editorLook: true, labels: state.set.labels, dim: true});
+  const order = state.people.filter(p => p.id !== state.sel).concat(state.people.filter(p => p.id === state.sel));
+  for (const p of order) {
+    if (!p.visible) continue;
+    const isSel = p.id === state.sel;
+    if (isSel && p.type === 'expr' && !p.locked) {
+      const nv = viewPt(p, p.pts[0]); c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(nv[0], nv[1], 8, 0, 6.2832); c.stroke();
+      const wr = p.pts[handSel === 'r' ? 4 : 7]; c.setLineDash([5, 4]); c.beginPath(); c.arc(wr[0], wr[1], 14, 0, 6.2832); c.stroke(); c.setLineDash([]);   // the hand being edited
+    }
+    const hm = hipMid(p);
+    c.lineWidth = 3; c.strokeStyle = isSel ? '#fff' : 'rgba(255,255,255,.45)'; c.strokeRect(hm[0] - 11, hm[1] - 11, 22, 22);
+    if (isSel && p.type === 'full' && p.face && !p.locked) {
+      const f = faceHandle(p); c.beginPath(); c.moveTo(f[0], f[1] - 11); c.lineTo(f[0] + 11, f[1]); c.lineTo(f[0], f[1] + 11); c.lineTo(f[0] - 11, f[1]); c.closePath();
+      c.fillStyle = '#fff'; c.fill(); c.strokeStyle = '#000'; c.lineWidth = 2; c.stroke();
+    }
+  }
+  if (hover) { const p = byId(hover.pid); if (p) { const q = targetPos(hover, p); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc(q[0], q[1], 15, 0, 6.2832); c.stroke(); } }
+  drawFaceClose(); drawHandClose();
+}
+function drawHandClose() {
+  if ($('handBox').hidden) return;
+  const c = $('handCv'), g = c.getContext('2d'), p = sel();
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  const hand = p && p.type === 'expr' && p[handSel === 'r' ? 'rh' : 'lh']; if (!hand) return;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  hand.forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
+  const k = Math.min(c.width / (x1 - x0 + 1), c.height / (y1 - y0 + 1)) * 0.8, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const m = hand.map(q => [c.width / 2 + (q[0] - cx) * k, c.height / 2 + (q[1] - cy) * k]);
+  g.lineCap = 'round'; g.lineWidth = 4;
+  HAND_EDGES.forEach(([a, b], i) => { g.strokeStyle = hsv(i / HAND_EDGES.length); g.beginPath(); g.moveTo(m[a][0], m[a][1]); g.lineTo(m[b][0], m[b][1]); g.stroke(); });
+  m.forEach((q, i) => { g.fillStyle = '#0000ff'; g.beginPath(); g.arc(q[0], q[1], i === 0 ? 7 : 5, 0, 6.2832); g.fill(); if (i > 0 && i % 4 === 0) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.lineWidth = 4; } });
+  g.fillStyle = '#aaa'; g.font = '12px sans-serif'; g.fillText(handSel === 'r' ? 'person’s right hand' : 'person’s left hand', 8, 16);
+}
+function drawFaceClose() {
+  const box = $('exprBox'); if (box.hidden) return;
+  const c = $('faceCv'), g = c.getContext('2d'), p = sel();
+  g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
+  if (!p || !p.face) return;
+  const hid = new Set(p.hid || []);
+  const set = p.face.concat([p.pts[16], p.pts[17]]);
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  set.forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
+  const k = Math.min(c.width / (x1 - x0 + 1), c.height / (y1 - y0 + 1)) * 0.78, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const m = q => [c.width / 2 + (q[0] - cx) * k, c.height / 2 + (q[1] - cy) * k];
+  const face = p.face.map(m);
+  faceGuides(g, face, '#888', 0.9, 2);
+  g.fillStyle = '#fff'; face.forEach(q => { g.beginPath(); g.arc(q[0], q[1], 2.6, 0, 6.2832); g.fill(); });
+  g.fillStyle = p.color;
+  [68, 69].forEach(i => { g.beginPath(); g.arc(face[i][0], face[i][1], 4, 0, 6.2832); g.fill(); });
+  [14, 15, 16, 17, 0].forEach(i => { if (hid.has(i)) return; const q = m(p.pts[i]); g.beginPath(); g.arc(q[0], q[1], 5, 0, 6.2832); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.stroke(); });
+}
+
+// ---------- history / persistence ----------
+function serialize() { return JSON.stringify({canvas: state.canvas, people: state.people, sel: state.sel, nextId: state.nextId}); }
+function snap() { undoStack.push(serialize()); if (undoStack.length > 80) undoStack.shift(); redoStack.length = 0; syncButtons(); }
+function restore(js) {
+  const o = JSON.parse(js);
+  state.canvas = o.canvas; state.people = o.people; state.sel = o.sel; state.nextId = o.nextId;
+  applyCanvasSize(); renderList(); renderSelected(); draw();
+}
+function undo() { if (!undoStack.length) return; redoStack.push(serialize()); restore(undoStack.pop()); persistSoon(); syncButtons(); }
+function redo() { if (!redoStack.length) return; undoStack.push(serialize()); restore(redoStack.pop()); persistSoon(); syncButtons(); }
+function syncButtons() { $('btnUndo').disabled = !undoStack.length; $('btnRedo').disabled = !redoStack.length; $('btnPhotoClear').disabled = !state.bg.img; $('btnMatch').disabled = !state.bg.img; }
+function persistSoon() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(projectCore())); } catch (e) {} }, 300);
+  if (storeOn()) { clearTimeout(autoTimer); autoTimer = setTimeout(() => storeSave('projects', '_autosave.json', JSON.stringify(projectCore()), 'application/json').catch(() => {}), 1500); }
+}
+function changed() { draw(); persistSoon(); }
+let toastTimer = 0;
+function say(msg, kind) {
+  const s = $('status'); s.textContent = msg; s.className = kind || '';
+  const t = $('toast'); t.textContent = msg; t.className = kind === 'err' ? 'err' : ''; t.hidden = false;   // also shown on top of the canvas, so it is not missed
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, kind === 'err' ? 9000 : 5500);
+}
+function projectCore() {
+  return {app: 'pose-editor', version: 3, name: $('projName').value, canvas: state.canvas, settings: state.set, people: state.people, selIndex: state.people.findIndex(p => p.id === state.sel), handSel,
+    bg: {fit: state.bg.fit, fade: state.bg.fade, path: state.bg.path || null}};
+}
+
+// ---------- saving: helper server, a folder chosen in the browser, or plain downloads ----------
+const FS = {dir: null, ok: false, name: ''};
+const HAS_FSA = typeof window.showDirectoryPicker === 'function';
+const storeOn = () => SRV.on || FS.ok;
+async function detectServer() {
+  if (!/^https?:$/.test(location.protocol)) return false;
+  try { const r = await fetch('api/ping', {headers: {'X-Pose-Editor': '1'}, cache: 'no-store'}); SRV.on = r.ok && (await r.json()).ok === true; } catch (e) { SRV.on = false; }
+  return SRV.on;
+}
+// remember the chosen folder between visits
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open('pose-editor', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function idbGet(k) { try { const db = await idb(); return await new Promise(res => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); } catch (e) { return null; } }
+async function idbSet(k, v) { try { const db = await idb(); await new Promise(res => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = res; }); } catch (e) {} }
+async function fsPermission(ask) {
+  if (!FS.dir) return false;
+  try { let p = await FS.dir.queryPermission({mode: 'readwrite'}); if (p !== 'granted' && ask) p = await FS.dir.requestPermission({mode: 'readwrite'}); FS.ok = p === 'granted'; } catch (e) { FS.ok = false; }
+  return FS.ok;
+}
+async function chooseFolder() {
+  if (FS.dir && !FS.ok) { await fsPermission(true); }          // reconnect the remembered folder
+  else {
+    try { const h = await window.showDirectoryPicker({id: 'pose-editor', mode: 'readwrite'}); FS.dir = h; FS.name = h.name; await idbSet('dir', h); await fsPermission(true); }
+    catch (e) { if (e.name !== 'AbortError') say('Could not open that folder: ' + e.message, 'err'); return; }
+  }
+  showServerState(); refreshProjects();
+  if (FS.ok) say(`Saving into the folder “${FS.name}”. Projects go to projects/, exports to exports/, photos to backgrounds/.`, 'ok');
+}
+function showServerState() {
+  const b = $('srv'), n = $('notice'), nb = $('btnFolder');
+  b.textContent = SRV.on ? 'Saving into app folder: ON' : FS.ok ? `Saving into folder “${FS.name}”: ON` : 'NOT saving into the app folder';
+  b.className = 'badge' + (storeOn() ? ' on' : '');
+  b.title = storeOn() ? 'Projects, exports and photos are saved in the app folder.' : 'Saves go to your browser\u2019s Downloads folder.';
+  $('projSel').hidden = !storeOn();
+  n.hidden = storeOn();
+  if (!storeOn()) {
+    const reconnect = !!FS.dir && !SRV.on;
+    $('noticeText').innerHTML = '<b>Not saving into the app folder.</b> “Save project” and the PNG buttons put files in your browser’s <b>Downloads</b> folder. ' +
+      (HAS_FSA ? (reconnect ? `Reconnect the folder “${FS.name}” to save there again, or double-click <b>start.command</b>.` : 'Choose the app folder once to save into it, or double-click <b>start.command</b> instead of index.html.') : 'Double-click <b>start.command</b> in the app folder instead of index.html to save into it (this browser cannot save into a folder directly).');
+    nb.hidden = !HAS_FSA; nb.textContent = reconnect ? 'Reconnect folder' : 'Choose app folder…';
+  }
+}
+$('btnFolder').addEventListener('click', chooseFolder);
+$('srv').addEventListener('click', () => { if (HAS_FSA && !SRV.on) chooseFolder(); });
+async function apiSave(kind, name, body, type) {
+  const r = await fetch(`api/save?kind=${kind}&name=${encodeURIComponent(name)}`, {method: 'POST', headers: {'X-Pose-Editor': '1', 'Content-Type': type}, body});
+  const j = await r.json(); if (!j.ok) throw new Error(j.error || 'save failed'); return j;
+}
+const fileSafe = n => String(n || 'file').replace(/[^A-Za-z0-9 ._-]/g, '_');
+async function storeSave(kind, name, data, type) {
+  if (SRV.on) return apiSave(kind, name, data, type);
+  if (!FS.ok) throw new Error('no folder to save into');
+  const dir = await FS.dir.getDirectoryHandle(kind, {create: true});
+  let fname = fileSafe(name);
+  if (kind !== 'projects') {                                    // never overwrite exports or photos
+    const m = fname.match(/^(.*?)(\.[^.]+)$/), stem = m ? m[1] : fname, ext = m ? m[2] : ''; let i = 0;
+    for (;;) { try { await dir.getFileHandle(fname); i++; fname = `${stem}-${i}${ext}`; } catch (e) { break; } }
+  }
+  const fh = await dir.getFileHandle(fname, {create: true}), w = await fh.createWritable(); await w.write(data); await w.close();
+  return {ok: true, path: `${kind}/${fname}`, name: fname};
+}
+async function storeList() {
+  if (SRV.on) { const r = await fetch('api/list?kind=projects', {headers: {'X-Pose-Editor': '1'}, cache: 'no-store'}); return (await r.json()).items; }
+  if (!FS.ok) return [];
+  const dir = await FS.dir.getDirectoryHandle('projects', {create: true}), items = [];
+  for await (const [n, h] of dir.entries()) if (h.kind === 'file' && /\.json$/i.test(n)) items.push({name: n, mtime: (await h.getFile()).lastModified});
+  return items.sort((a, b) => b.mtime - a.mtime);
+}
+async function storeRead(path) {
+  const parts = path.split('/'); if (parts.length !== 2) throw new Error('bad path');
+  if (SRV.on) { const r = await fetch(`${parts[0]}/${encodeURIComponent(parts[1])}`, {cache: 'no-store'}); if (!r.ok) throw new Error('not found'); return r.blob(); }
+  if (!FS.ok) throw new Error('no folder');
+  const dir = await FS.dir.getDirectoryHandle(parts[0]); return (await dir.getFileHandle(parts[1])).getFile();
+}
+async function refreshProjects(selected) {
+  if (!storeOn()) return;
+  try {
+    const items = await storeList(), s = $('projSel');
+    s.textContent = ''; s.add(new Option('Open saved…', ''));
+    items.forEach(i => s.add(new Option(i.name.replace(/\.json$/, '') + (i.name.startsWith('_') ? ' (autosave)' : ''), i.name)));
+    s.value = selected || '';
+  } catch (e) {}
+}
+const safeName = s => (String(s || '').replace(/[^A-Za-z0-9 ._-]/g, '_').replace(/^[ .]+|[ .]+$/g, '').slice(0, 80)) || 'pose-project';
+
+// ---------- canvas size ----------
+function applyCanvasSize() {
+  cv.width = state.canvas.w; cv.height = state.canvas.h;
+  $('cw').value = state.canvas.w; $('ch').value = state.canvas.h;
+  const m = CANVAS_PRESETS.findIndex(([, w, h]) => w === state.canvas.w && h === state.canvas.h);
+  $('preset').selectedIndex = m < 0 ? 0 : m;
+}
+function setCanvasSize(w, h) {
+  w = Math.max(64, Math.min(8192, Math.round(w))); h = Math.max(64, Math.min(8192, Math.round(h)));
+  const o = state.canvas; if (w === o.w && h === o.h) { applyCanvasSize(); return; }
+  snap();
+  const r = Math.min(w / o.w, h / o.h), ox = (w - o.w * r) / 2, oy = (h - o.h * r) / 2;
+  state.people.forEach(p => { mapPoints(p, q => [q[0] * r + ox, q[1] * r + oy]); p.sc *= r; });
+  state.canvas = {w, h}; applyCanvasSize(); state.people.forEach(afterBody); changed();
+}
+
+// ---------- people ----------
+function selectPerson(id) {
+  state.sel = id;
+  document.querySelectorAll('.person').forEach(r => r.classList.toggle('sel', +r.dataset.id === id));
+  renderSelected(); draw();
+}
+function addPerson(opts) {
+  snap();
+  const p = makePerson(Object.assign({name: 'Person ' + state.nextId}, opts || {}));
+  state.people.push(p); state.sel = p.id; renderList(); renderSelected(); changed();
+}
+function duplicatePerson(p) {
+  snap();
+  const q = JSON.parse(JSON.stringify(p)); q.id = state.nextId++; q.name = p.name + ' copy'; q.color = nextColor(); q.locked = false;
+  shiftAll(q, 40, 0); state.people.splice(state.people.indexOf(p) + 1, 0, q); state.sel = q.id; renderList(); renderSelected(); changed();
+}
+function deletePerson(p) {
+  snap(); const i = state.people.indexOf(p); state.people.splice(i, 1);
+  state.sel = state.people.length ? state.people[Math.min(i, state.people.length - 1)].id : null;
+  renderList(); renderSelected(); changed();
+}
+function moveZ(p, dir) {
+  const i = state.people.indexOf(p), j = i + dir; if (j < 0 || j >= state.people.length) return;
+  snap(); state.people.splice(i, 1); state.people.splice(j, 0, p); renderList(); changed();
+}
+function renderList() {
+  const box = $('people'); box.textContent = '';
+  state.people.forEach(p => {
+    const row = document.createElement('div'); row.className = 'person' + (p.id === state.sel ? ' sel' : ''); row.dataset.id = p.id; row.setAttribute('role', 'listitem');
+    row.addEventListener('click', () => { if (state.sel !== p.id) selectPerson(p.id); });
+    const top = document.createElement('div'); top.className = 'row';
+    const col = document.createElement('input'); col.type = 'color'; col.value = p.color; col.title = 'Color of this pose';
+    col.addEventListener('focus', snap); col.addEventListener('input', () => { p.color = col.value; changed(); });
+    const nm = document.createElement('input'); nm.type = 'text'; nm.value = p.name; nm.setAttribute('aria-label', 'Name');
+    nm.addEventListener('focus', () => { if (state.sel !== p.id) selectPerson(p.id); });
+    nm.addEventListener('input', () => { p.name = nm.value; if (state.sel === p.id) $('selName').textContent = p.name || '…'; changed(); });
+    top.append(col, nm);
+    const btns = document.createElement('div'); btns.className = 'btns';
+    const mk = (label, title, fn) => { const b = document.createElement('button'); b.className = 'small'; b.textContent = label; b.title = title; b.addEventListener('click', e => { e.stopPropagation(); fn(b); }); return b; };
+    btns.append(
+      mk(p.visible ? 'Hide' : 'Show', 'Hide or show this person', b => { snap(); p.visible = !p.visible; b.textContent = p.visible ? 'Hide' : 'Show'; changed(); }),
+      mk(p.locked ? 'Unlock' : 'Lock', 'Locked people cannot be dragged', b => { snap(); p.locked = !p.locked; b.textContent = p.locked ? 'Unlock' : 'Lock'; changed(); }),
+      mk('↑', 'Bring forward (in front of others)', () => moveZ(p, -1)),
+      mk('↓', 'Send backward (behind others)', () => moveZ(p, 1)),
+      mk('Duplicate', 'Duplicate', () => duplicatePerson(p)),
+      mk('Delete', 'Delete', () => deletePerson(p)));
+    row.append(top, btns); box.append(row);
+  });
+}
+
+// ---------- selected-person controls ----------
+function mkSlider(box, label, min, max, fmt, onInput) {
+  const f = document.createElement('div'); f.className = 'field';
+  const s = document.createElement('span'); s.textContent = label;
+  const r = document.createElement('input'); r.type = 'range'; r.min = min; r.max = max; r.step = 1; r.setAttribute('aria-label', label);
+  const o = document.createElement('output');
+  r.addEventListener('pointerdown', () => snap());
+  r.addEventListener('keydown', e => { if (!e.repeat) snap(); });
+  r.addEventListener('input', () => { const v = +r.value; o.textContent = fmt(v); onInput(v); });
+  f.append(s, r, o); box.append(f);
+  return {el: f, set(v) { r.value = v; o.textContent = fmt(v); }};
+}
+function buildControls() {
+  const pb = $('propBox');
+  UI.size = mkSlider(pb, 'Size', 20, 300, v => v + '%', v => { const p = sel(); if (!p) return; const r = v / p.size; transformAbout(p, feetMid(p), r, 0); p.sc *= r; p.size = v; afterBody(p); changed(); });
+  PROPS.forEach(([k, label]) => {
+    UI.prop[k] = mkSlider(pb, label, 40, 200, v => v + '%', v => { const p = sel(); if (!p) return; const f = v / p.prop[k]; PROP_FN[k](p, f); p.prop[k] = v; afterBody(p); changed(); });
+  });
+  UI.rot = mkSlider(pb, 'Rotation', -180, 180, v => v + '°', v => { const p = sel(); if (!p) return; transformAbout(p, hipMid(p), 1, (v - p.rot) * D2R); p.rot = v; afterBody(p); changed(); });
+  UI.fade = mkSlider($('fadeBox'), 'Fade', 10, 100, v => v + '%', v => { const p = sel(); if (!p) return; p.fade = v; changed(); });
+  const eb = $('exprSliders');
+  EXPR_UI.forEach(([group, items]) => {
+    const h = document.createElement('div'); h.className = 'subhead'; h.textContent = group; eb.append(h);
+    items.forEach(([k, label, min, max, unit]) => {
+      UI.expr[k] = mkSlider(eb, label, min, max, v => v + unit, v => { const p = sel(); if (!p || p.type !== 'expr') return; p.expr[k] = v; regenExpr(p); changed(); });
+    });
+  });
+  const pr = $('exprPresets');
+  EXPR_GROUPS.forEach(([group, items]) => {
+    const h = document.createElement('div'); h.className = 'subhead'; h.textContent = group; pr.append(h);
+    Object.keys(items).forEach(name => {
+      const b = document.createElement('button'); b.className = 'small'; b.textContent = name;
+      b.addEventListener('click', () => {
+        const p = sel(); if (!p || p.type !== 'expr') return; snap();
+        FACE_KEYS.forEach(k => { p.expr[k] = EXPR0[k]; });
+        Object.assign(p.expr, items[name]); regenExpr(p); renderSelected(); changed();
+      });
+      pr.append(b);
+    });
+  });
+  $('btnExprReset').addEventListener('click', () => { const p = sel(); if (!p || p.type !== 'expr') return; snap(); p.expr = Object.assign({}, EXPR0); regenExpr(p); renderSelected(); changed(); });
+
+  // hand editor (type 3)
+  const hb = $('handSliders');
+  HAND_UI.forEach(([k, label, min, max, unit]) => {
+    UI.hand[k] = mkSlider(hb, label, min, max, v => v + unit, v => {
+      const p = sel(); if (!p || p.type !== 'expr') return; const h = p.hands[handSel];
+      if (/^c\d$/.test(k)) h.c[+k[1]] = v; else h[k] = v;
+      regenHands(p); changed();
+    });
+  });
+  [['r', 'Hand on image left'], ['l', 'Hand on image right']].forEach(([s, label]) => {
+    const b = document.createElement('button'); b.textContent = label; b.dataset.side = s;
+    b.addEventListener('click', () => { handSel = s; renderSelected(); draw(); });
+    $('handSide').append(b);
+  });
+  HAND_GROUPS.forEach(([group, items]) => {
+    const h = document.createElement('div'); h.className = 'subhead'; h.textContent = group; $('handPresets').append(h);
+    Object.keys(items).forEach(name => {
+      const b = document.createElement('button'); b.className = 'small'; b.textContent = name;
+      b.addEventListener('click', () => {
+        const p = sel(); if (!p || p.type !== 'expr') return; snap(); const hh = p.hands[handSel], pr = items[name];
+        hh.c = pr.c.slice(); hh.spread = pr.spread; hh.out = pr.out; regenHands(p); renderSelected(); changed();
+      });
+      $('handPresets').append(b);
+    });
+  });
+  Object.keys(EMOTIONS).forEach(n => $('emoSel').add(new Option(n, n)));
+  $('btnEmo').addEventListener('click', () => {
+    const p = sel(); if (!p || p.type !== 'expr') return; snap(); const em = EMOTIONS[$('emoSel').value];
+    p.pts = build(em.body, p.pts[1].slice(), p.sc); p.rot = 0; p.prop = newProps();
+    p.expr = Object.assign({}, EXPR0, {scale: p.expr.scale}, EXPR_PRESETS[em.face], em.head);
+    p.hands = {r: newHand(), l: newHand()};
+    [['r', em.r], ['l', em.l]].forEach(([side, name]) => { const pr = HAND_PRESETS[name], h = p.hands[side]; h.c = pr.c.slice(); h.spread = pr.spread; h.out = pr.out; });
+    regenHands(p); regenExpr(p); renderSelected(); changed();
+    say(`Emotion “${$('emoSel').value}” applied: ${em.body} pose, ${em.face} face, hands ${em.r} / ${em.l}.`, 'ok');
+  });
+  $('btnHandCopy').addEventListener('click', () => { const p = sel(); if (!p || p.type !== 'expr') return; snap(); p.hands[handSel === 'r' ? 'l' : 'r'] = mirrorHand(p.hands[handSel]); regenHands(p); renderSelected(); changed(); });
+  $('btnHandReset').addEventListener('click', () => { const p = sel(); if (!p || p.type !== 'expr') return; snap(); p.hands[handSel] = newHand(); regenHands(p); renderSelected(); changed(); });
+}
+function renderSelected() {
+  const p = sel(), card = $('selCard');
+  card.querySelectorAll('select,button,input').forEach(e => e.disabled = !p);
+  $('selName').textContent = p ? (p.name || '…') : 'none';
+  $('exprBox').hidden = !(p && p.type === 'expr');
+  $('handBox').hidden = !(p && p.type === 'expr');
+  $('emoRow').hidden = !(p && p.type === 'expr');
+  if (!p) return;
+  $('type').value = p.type;
+  if (p.type === 'expr') {
+    if (!p.hands) p.hands = newHands();
+    const h = p.hands[handSel];
+    HAND_UI.forEach(([k]) => UI.hand[k].set(/^c\d$/.test(k) ? h.c[+k[1]] : h[k]));
+    document.querySelectorAll('#handSide button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.side === handSel)));
+  }
+  UI.size.set(p.size); UI.rot.set(p.rot); UI.fade.set(p.fade);
+  PROPS.forEach(([k]) => UI.prop[k].set(p.prop[k]));
+  UI.prop.head.el.hidden = p.type === 'expr';
+  if (p.type === 'expr') EXPR_KEYS.forEach(k => { if (UI.expr[k]) UI.expr[k].set(p.expr[k]); });
+  $('btnRefit').disabled = p.type === 'body';
+}
+$('type').addEventListener('change', () => {
+  const p = sel(); if (!p) return; snap();
+  const old = p.type; p.type = $('type').value;
+  if (old === 'expr' && p.type === 'full') { p.hid = []; }            // keep the current face as editable points
+  else rebuildExtras(p);
+  renderSelected(); changed();
+});
+[['Basic poses', PRESET_BASIC], ['Emotional poses', PRESET_EMO]].forEach(([label, names]) => {
+  const g = document.createElement('optgroup'); g.label = label; names.forEach(n => g.append(new Option(n, n))); $('presetPose').append(g);
+});
+$('btnApply').addEventListener('click', () => {
+  const p = sel(); if (!p) return; snap();
+  p.pts = build($('presetPose').value, p.pts[1].slice(), p.sc); p.rot = 0; p.prop = newProps(); rebuildExtras(p); renderSelected(); changed();
+});
+$('btnRefit').addEventListener('click', () => { const p = sel(); if (!p) return; snap(); rebuildExtras(p); changed(); });
+$('btnMirror').addEventListener('click', () => {
+  const p = sel(); if (!p) return; snap(); const cx = p.pts[1][0], mx = q => [2 * cx - q[0], q[1]];
+  const pts = p.pts.map(mx); p.pts = SWAP.map(j => pts[j]);
+  if (p.type !== 'body') { const lh = p.lh.map(mx), rh = p.rh.map(mx); p.lh = rh; p.rh = lh; }
+  if (p.type === 'full') p.face = FACE_SWAP.map(j => p.face.map(mx)[j]);
+  p.rot = -p.rot;
+  if (p.type === 'expr') {
+    const e = p.expr; e.yaw = -e.yaw; e.roll = -e.roll; e.hx = -e.hx; e.gx = -e.gx; e.smirk = -e.smirk; e.asym = -e.asym; [e.eyeA, e.eyeB] = [e.eyeB, e.eyeA];
+    p.hands = {r: mirrorHand(p.hands.l), l: mirrorHand(p.hands.r)}; handSel = handSel === 'r' ? 'l' : 'r';
+    regenExpr(p); regenHands(p);
+  }
+  renderSelected(); changed();
+});
+
+// ---------- pointer interaction ----------
+function toCanvas(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * state.canvas.w / r.width, (e.clientY - r.top) * state.canvas.h / r.height]; }
+function hitTest(pt) {
+  const rect = cv.getBoundingClientRect(), tol = Math.max(12, 18 * state.canvas.w / rect.width);
+  let best = null, bd = tol;
+  const order = state.people.slice().sort((a, b) => (b.id === state.sel) - (a.id === state.sel));
+  for (const p of order) {
+    if (!p.visible || p.locked) continue;
+    const cand = (d, info) => { if (d < bd) { bd = d; best = Object.assign({pid: p.id}, info); } };
+    const hid = new Set(p.hid || []);
+    p.pts.forEach((q, i) => { if (hid.has(i) || (p.type === 'expr' && i >= 14)) return; cand(dist(i === 0 ? viewPt(p, q) : q, pt), {kind: 'joint', i}); });
+    cand(dist(hipMid(p), pt) - 4, {kind: 'move'});
+    if (p.type !== 'body' && p.id === state.sel) {
+      if (p.type === 'full') { cand(dist(faceHandle(p), pt) - 2, {kind: 'faceScale'}); for (const h of ['lh', 'rh']) for (let i = 1; i < 21; i++) cand(dist(p[h][i], pt), {kind: 'finger', h, i}); }
+      else for (const h of ['lh', 'rh']) for (let i = 4; i < 21; i += 4) cand(dist(viewTip(p, h, i), pt) - 3, {kind: 'handtip', h, i});   // type 3: fingertips curl/straighten the finger
+    }
+  }
+  return best;
+}
+function applyDrag(d, pt) {
+  const p = byId(d.pid), dx = pt[0] - d.last[0], dy = pt[1] - d.last[1], W = state.canvas.w, H = state.canvas.h;
+  const clampP = q => { q[0] = Math.min(W, Math.max(0, q[0])); q[1] = Math.min(H, Math.max(0, q[1])); };
+  if (d.kind === 'move') shiftAll(p, dx, dy);
+  else if (d.kind === 'joint') {
+    if (d.i === 0) {
+      if (p.type === 'expr') {
+        const b = (p.rot || 0) * D2R, c = Math.cos(b), s = Math.sin(b), e = p.expr;
+        e.hx = Math.max(-80, Math.min(80, e.hx + (dx * c + dy * s) / p.sc)); e.hy = Math.max(-80, Math.min(80, e.hy + (-dx * s + dy * c) / p.sc)); regenExpr(p);
+      } else { shiftSome(p.pts, [0, 14, 15, 16, 17], dx, dy); if (p.face) shiftArr(p.face, dx, dy); }
+    }
+    else if (p.type !== 'body' && (d.i === 4 || d.i === 7)) { p.pts[d.i][0] += dx; p.pts[d.i][1] += dy; shiftArr(d.i === 4 ? p.rh : p.lh, dx, dy); }
+    else { p.pts[d.i][0] += dx; p.pts[d.i][1] += dy; clampP(p.pts[d.i]); }
+    if (p.type === 'expr') regenHands(p);   // the hands follow the forearms
+  } else if (d.kind === 'finger') { const q = p[d.h][d.i]; q[0] += dx; q[1] += dy; clampP(q); }
+  else if (d.kind === 'handtip') {
+    const side = d.h === 'rh' ? 'r' : 'l', hh = p.hands[side], hand = p[d.h], w = hand[0], fi = d.i / 4 - 1, base = hand[4 * fi + 1];
+    const z = magOn(p) ? state.set.hz : 1, q = [w[0] + (pt[0] - w[0]) / z, w[1] + (pt[1] - w[1]) / z], u = p.sc * hh.size / 100;
+    handSel = side;
+    if (fi === 0) {   // thumb: closer to its base = more curled
+      const L = (FINGERS[0].l[0] + FINGERS[0].l[1] + FINGERS[0].l[2]) * u, rho = Math.min(1, dist(q, base) / L);
+      hh.c[0] = Math.round(Math.max(0, Math.min(100, (1 - rho) / 0.55 * 100)));
+    } else {          // other fingers: distance reached along the finger from the knuckle
+      let ax = [base[0] - w[0], base[1] - w[1]]; const al = Math.hypot(ax[0], ax[1]) || 1; ax = [ax[0] / al, ax[1] / al];
+      hh.c[fi] = curlFromReach(fi, ((q[0] - base[0]) * ax[0] + (q[1] - base[1]) * ax[1]) / u);
+    }
+    regenHands(p);
+  }
+  else if (d.kind === 'faceScale') {
+    const c = centroid(p.face), a = [d.last[0] - c[0], d.last[1] - c[1]], b = [pt[0] - c[0], pt[1] - c[1]];
+    const la = Math.hypot(a[0], a[1]), lb = Math.hypot(b[0], b[1]);
+    if (la > 1 && lb > 1) {
+      const s = lb / la, r = Math.atan2(b[1], b[0]) - Math.atan2(a[1], a[0]), co = Math.cos(r), si = Math.sin(r);
+      p.face.forEach(q => { const x = (q[0] - c[0]) * s, y = (q[1] - c[1]) * s; q[0] = c[0] + x * co - y * si; q[1] = c[1] + x * si + y * co; });
+    }
+  }
+  d.last = pt;
+}
+cv.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const pt = toCanvas(e), h = hitTest(pt);
+  cv.focus();
+  if (!h) return;
+  snap(); if (state.sel !== h.pid) selectPerson(h.pid);
+  drag = Object.assign({last: pt}, h); cv.setPointerCapture(e.pointerId); e.preventDefault();
+});
+cv.addEventListener('pointermove', e => {
+  const pt = toCanvas(e);
+  if (drag) { applyDrag(drag, pt); draw(); return; }
+  const h = hitTest(pt);
+  if (JSON.stringify(h) !== JSON.stringify(hover)) {
+    hover = h; cv.style.cursor = h ? (h.kind === 'move' ? 'move' : 'grab') : 'crosshair';
+    const p = h && byId(h.pid);
+    cv.title = h ? `${p.name}: ${h.kind === 'move' ? 'move whole person' : h.kind === 'faceScale' ? 'resize / tilt face' : h.kind === 'finger' ? 'finger joint' : BODY[h.i] + (h.i === 0 ? ' (moves head)' : '')}` : '';
+    draw();
+  }
+});
+const endDrag = () => { if (drag) { const p = byId(drag.pid); drag = null; if (p && p.id === state.sel) renderSelected(); persistSoon(); } };
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+cv.addEventListener('pointerleave', () => { if (!drag && hover) { hover = null; draw(); } });
+
+// ---------- look ----------
+$('thick').addEventListener('input', () => { state.set.thick = +$('thick').value; $('thickV').textContent = state.set.thick; changed(); });
+$('dot').addEventListener('input', () => { state.set.dot = +$('dot').value; $('dotV').textContent = state.set.dot; changed(); });
+$('labels').addEventListener('change', () => { state.set.labels = $('labels').checked; changed(); });
+$('mag').addEventListener('change', () => { state.set.mag = $('mag').checked; changed(); });
+$('zoom').addEventListener('input', () => { state.set.zoom = +$('zoom').value / 10; $('zoomV').textContent = state.set.zoom.toFixed(1) + '×'; changed(); });
+$('hz').addEventListener('input', () => { state.set.hz = +$('hz').value / 10; $('hzV').textContent = state.set.hz.toFixed(1) + '×'; changed(); });
+$('btnAdd').addEventListener('click', () => addPerson());
+
+// ---------- background photo ----------
+function setBackground(file) {
+  if (!file || !/^image\//.test(file.type)) { say('That file is not an image.', 'err'); return; }
+  const url = URL.createObjectURL(file), im = new Image();
+  im.onload = async () => {
+    state.bg.img = im; state.bg.file = file; state.bg.dataUrl = null; state.bg.path = null; syncButtons(); draw();
+    let msg = `Photo loaded (${im.naturalWidth} × ${im.naturalHeight}). Use “Match canvas to photo” to fit the canvas to it.`;
+    if (storeOn()) { try { const j = await storeSave('backgrounds', file.name, file, file.type); state.bg.path = j.path; msg += ` Copy saved in ${j.path}.`; persistSoon(); } catch (e) { msg += ' (Could not copy it into the app folder.)'; } }
+    say(msg, 'ok');
+  };
+  im.onerror = () => say('Could not read that image.', 'err');
+  im.src = url;
+}
+function setBackgroundFromUrl(src, path) {
+  const im = new Image();
+  im.onload = () => { state.bg.img = im; state.bg.file = null; state.bg.dataUrl = src.startsWith('data:') ? src : null; state.bg.path = path || null; syncButtons(); draw(); };
+  im.onerror = () => say('The background photo of this project could not be loaded. Load it again with “Background photo…”.', 'err');
+  im.src = src;
+}
+$('btnPhoto').addEventListener('click', () => $('fileBg').click());
+$('fileBg').addEventListener('change', e => { setBackground(e.target.files[0]); e.target.value = ''; });
+$('btnPhotoClear').addEventListener('click', () => { state.bg.img = state.bg.file = state.bg.dataUrl = state.bg.path = null; syncButtons(); changed(); });
+$('fade').addEventListener('input', () => { state.bg.fade = +$('fade').value; $('fadeV').textContent = state.bg.fade + '%'; changed(); });
+$('fit').addEventListener('change', () => { state.bg.fit = $('fit').value; changed(); });
+$('btnMatch').addEventListener('click', () => {
+  const im = state.bg.img; if (!im) return;
+  let w = im.naturalWidth, h = im.naturalHeight; const k = Math.min(1, 4096 / Math.max(w, h)); w *= k; h *= k;
+  setCanvasSize(Math.round(w / 8) * 8, Math.round(h / 8) * 8);
+});
+const stage = $('stage'), drop = $('drop');
+['dragenter', 'dragover'].forEach(t => stage.addEventListener(t, e => { e.preventDefault(); drop.hidden = false; }));
+['dragleave', 'drop'].forEach(t => stage.addEventListener(t, e => { e.preventDefault(); drop.hidden = true; }));
+stage.addEventListener('drop', e => setBackground(e.dataTransfer.files[0]));
+
+// ---------- canvas size controls ----------
+CANVAS_PRESETS.forEach(([n]) => $('preset').add(new Option(n, n)));
+$('preset').addEventListener('change', () => { const [, w, h] = CANVAS_PRESETS[$('preset').selectedIndex]; if (w) setCanvasSize(w, h); });
+['cw', 'ch'].forEach(id => $(id).addEventListener('change', () => setCanvasSize(+$('cw').value || state.canvas.w, +$('ch').value || state.canvas.h)));
+
+// ---------- project save / load ----------
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function bgDataUrl() {
+  if (state.bg.dataUrl) return state.bg.dataUrl;
+  let blob = state.bg.file;
+  if (!blob && state.bg.path && storeOn()) { try { blob = await storeRead(state.bg.path); } catch (e) { blob = null; } }
+  if (!blob) return null;
+  return new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = () => res(null); fr.readAsDataURL(blob); });
+}
+const stamp = () => new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+// mode: 'normal' (save into the app folder, overwrite), 'copy' (new file with date/time), 'download' (always to Downloads)
+async function saveProject(mode) {
+  let name = safeName($('projName').value); $('projName').value = name;
+  if (mode === 'copy') name += '_' + stamp();
+  const proj = projectCore(); proj.name = $('projName').value;
+  if ($('incPhoto').checked) proj.bg.dataUrl = await bgDataUrl();
+  const blob = new Blob([JSON.stringify(proj)], {type: 'application/json'}), embedded = !!proj.bg.dataUrl;
+  if (mode !== 'download' && storeOn()) {
+    try { const j = await storeSave('projects', name + '.json', blob, 'application/json'); refreshProjects(j.name); return {label: j.path, folder: true, note: embedded ? ' (photo inside the file)' : state.bg.path ? ` (photo: ${state.bg.path})` : ''}; }
+    catch (e) { say('Could not save into the app folder: ' + e.message, 'err'); return null; }
+  }
+  download(blob, name + '.json');
+  return {label: name + '.json', folder: false, requested: mode === 'download', note: embedded ? ' (photo inside the file)' : ' (without the photo)'};
+}
+const reportSave = (what, r) => r.folder ? `${what} saved in the app folder: ${r.label}${r.note || ''}` : (r.requested ? `${what} downloaded to your Downloads folder: ${r.label}${r.note || ''}` : `NOT saved in the app folder: ${what} “${r.label}” went to your browser’s Downloads folder${r.note || ''}. See the yellow bar above.`);
+const doSaveProject = mode => async () => { const r = await saveProject(mode); if (r) say(reportSave('Project', r), r.folder || r.requested ? 'ok' : 'err'); };
+$('btnSave').addEventListener('click', doSaveProject('normal'));
+$('btnSaveCopy').addEventListener('click', doSaveProject('copy'));
+$('btnDlProject').addEventListener('click', doSaveProject('download'));
+$('btnLoad').addEventListener('click', () => $('fileProj').click());
+$('fileProj').addEventListener('change', e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const fr = new FileReader();
+  fr.onload = () => { try { snap(); loadObject(JSON.parse(fr.result), true); $('projName').value = safeName(f.name.replace(/\.json$/i, '')); say('Project loaded.', 'ok'); } catch (err) { undoStack.pop(); say('That file is not a valid project: ' + err.message, 'err'); } };
+  fr.readAsText(f);
+});
+$('projSel').addEventListener('focus', () => refreshProjects($('projSel').value));
+$('projSel').addEventListener('change', async () => {
+  const n = $('projSel').value; if (!n) return;
+  try { const bl = await storeRead('projects/' + n); snap(); loadObject(JSON.parse(await bl.text()), true); $('projName').value = safeName(n.replace(/\.json$/, '')); say('Project loaded: projects/' + n, 'ok'); }
+  catch (e) { say('Could not open that project: ' + e.message, 'err'); }
+});
+const EXP_LOOKS = {ai: [false, false, false], 'ai-own': [true, false, false], editor: [true, true, true]};   // [my colors, names, enlarged faces/hands]
+function cleanExp(s) {
+  const d = {look: 'editor', own: true, labels: true, enlarge: true, bg: 'photo', v: 2}, e = s.exp;
+  if (e && e.v === 2) {                                                               // settings made with this version of the dialog
+    if (typeof e.own === 'boolean') d.own = e.own;
+    if (typeof e.labels === 'boolean') d.labels = e.labels;
+    if (typeof e.enlarge === 'boolean') d.enlarge = e.enlarge;
+    if (['black', 'photo', 'clear'].includes(e.bg)) d.bg = e.bg;
+  }                                                                                   // older projects start from "same as the editor"
+  d.look = lookOf(d); return d;
+}
+function lookOf(e) { for (const k in EXP_LOOKS) { const f = EXP_LOOKS[k]; if (f[0] === e.own && f[1] === e.labels && f[2] === e.enlarge) return k; } return 'custom'; }
+const cleanHand = h => {
+  const d = newHand(); if (!h) return d;
+  if (Array.isArray(h.c) && h.c.length === 5) d.c = h.c.map(v => Math.max(0, Math.min(100, +v || 0)));
+  for (const k of ['spread', 'out', 'bend', 'turn', 'size']) if (isFinite(+h[k]) && h[k] !== null) d[k] = +h[k];
+  return d;
+};
+const isPts = (a, n) => Array.isArray(a) && a.length === n && a.every(q => Array.isArray(q) && q.length === 2 && isFinite(q[0]) && isFinite(q[1]));
+const clone = a => a.map(q => [+q[0], +q[1]]);
+function loadObject(o, withBg) {
+  if (!o || !Array.isArray(o.people)) throw new Error('no people found');
+  if (o.people.length && !isPts(o.people[0].pts, 18)) throw new Error('no people found');
+  const w = +(o.canvas && o.canvas.w) || 1024, h = +(o.canvas && o.canvas.h) || 1024;
+  state.canvas = {w: Math.min(8192, Math.max(64, w)), h: Math.min(8192, Math.max(64, h))};
+  state.people = []; state.nextId = 1;
+  o.people.forEach((q, i) => {
+    if (!isPts(q.pts, 18)) return;
+    const pts = clone(q.pts), neck = pts[1], hm = [(pts[8][0] + pts[11][0]) / 2, (pts[8][1] + pts[11][1]) / 2];
+    const type = ['body', 'full', 'expr'].includes(q.type) ? q.type : 'body';
+    const p = {id: state.nextId++, name: String(q.name || 'Person ' + (i + 1)), color: /^#[0-9a-f]{6}$/i.test(q.color) ? q.color : PALETTE[i % PALETTE.length],
+      type, visible: q.visible !== false, label: q.label !== false, locked: !!q.locked, fade: Math.min(100, Math.max(5, +q.fade || 100)), size: +q.size || 100, rot: +q.rot || 0,
+      sc: +q.sc || Math.max(0.1, dist(neck, hm) / 250), prop: Object.assign(newProps(), q.prop || {}), expr: null, hid: [], pts, lh: null, rh: null, face: null};
+    if (type === 'expr') { p.expr = Object.assign({}, EXPR0, q.expr || {}); p.hands = {r: cleanHand(q.hands && q.hands.r), l: cleanHand(q.hands && q.hands.l)}; }
+    if (type !== 'body') {
+      if (type === 'full' && isPts(q.lh, 21) && isPts(q.rh, 21) && isPts(q.face, 70)) { p.lh = clone(q.lh); p.rh = clone(q.rh); p.face = clone(q.face); }
+      else rebuildExtras(p);
+    }
+    state.people.push(p);
+  });
+  const si = Number.isInteger(o.selIndex) && state.people[o.selIndex] ? o.selIndex : 0;
+  state.sel = state.people.length ? state.people[si].id : null; handSel = o.handSel === 'l' ? 'l' : 'r';
+  if (typeof o.name === 'string' && o.name.trim()) $('projName').value = safeName(o.name);
+  const s = o.settings || o.set || {};
+  state.set = {thick: +s.thick || 8, dot: +s.dot || 5, exp: cleanExp(s), labels: s.labels !== false, mag: s.mag !== false, zoom: s.zv === 2 ? Math.min(4, Math.max(1, +s.zoom || 2.2)) : 2.2, zv: 2,
+    hz: Math.min(3, Math.max(1, +s.hz || 1.6))};
+  state.bg.img = state.bg.file = state.bg.dataUrl = state.bg.path = null;
+  if (o.bg) { state.bg.fit = ['cover', 'contain', 'stretch'].includes(o.bg.fit) ? o.bg.fit : 'cover'; state.bg.fade = Math.min(100, Math.max(0, +o.bg.fade || 0)); }
+  syncControls(); applyCanvasSize(); renderList(); renderSelected(); changed();
+  if (withBg && o.bg) {
+    if (typeof o.bg.dataUrl === 'string' && o.bg.dataUrl.startsWith('data:image/')) setBackgroundFromUrl(o.bg.dataUrl, null);
+    else if (typeof o.bg.path === 'string' && /^backgrounds\/[^/]+$/.test(o.bg.path) && storeOn()) storeRead(o.bg.path).then(bl => setBackgroundFromUrl(URL.createObjectURL(bl), o.bg.path)).catch(() => say('The background photo of this project was not found in the backgrounds/ folder. Load it again with “Background photo…”.', 'err'));
+  }
+}
+function syncControls() {
+  $('thick').value = state.set.thick; $('thickV').textContent = state.set.thick; $('dot').value = state.set.dot; $('dotV').textContent = state.set.dot;
+  $('labels').checked = state.set.labels; syncExport();
+  $('mag').checked = state.set.mag; $('zoom').value = Math.round(state.set.zoom * 10); $('zoomV').textContent = state.set.zoom.toFixed(1) + '×';
+  $('hz').value = Math.round(state.set.hz * 10); $('hzV').textContent = state.set.hz.toFixed(1) + '×';
+  $('fade').value = state.bg.fade; $('fadeV').textContent = state.bg.fade + '%'; $('fit').value = state.bg.fit; syncButtons();
+}
+
+// ---------- export ----------
+function syncExport() {
+  const e = state.set.exp;
+  document.querySelectorAll('input[name=expBg]').forEach(r => { r.checked = r.value === e.bg; if (r.value === 'photo') r.disabled = !state.bg.img; });
+  document.querySelectorAll('input[name=expCol]').forEach(r => { r.checked = (r.value === 'own') === e.own; });
+  $('expLabels').checked = e.labels; $('expEnlarge').checked = e.enlarge;
+  $('expFade').value = state.bg.fade; $('expFadeV').textContent = state.bg.fade + '%'; $('expFadeRow').hidden = e.bg !== 'photo';
+}
+const expMode = () => (state.set.exp.bg === 'photo' && !state.bg.img ? 'black' : state.set.exp.bg);
+function renderPreview() {
+  if ($('imgDlg').hidden) return;
+  const {w, h} = state.canvas, e = state.set.exp, pw = Math.round(w >= h ? 440 : 440 * w / h), ph = Math.round(pw * h / w), c = $('pvCv').getContext('2d');
+  $('pvCv').width = pw; $('pvCv').height = ph; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, pw, ph); c.scale(pw / w, ph / h);
+  drawScene(c, w, h, {bg: expMode(), own: e.own, labels: e.labels, editorLook: e.enlarge, dim: false});
+  const s = Math.min(+$('expScale').value, 16384 / w, 16384 / h);
+  $('pvInfo').textContent = `This is exactly what will be saved: ${Math.round(w * s)} × ${Math.round(h * s)} px` + (state.set.exp.bg === 'photo' && !state.bg.img ? ' (no photo loaded, so the background is black)' : '') + '.';
+}
+function renderExpPeople() {
+  const box = $('expPeople'); box.textContent = '';
+  const hd = document.createElement('div'); hd.className = 'exp-person head'; hd.innerHTML = '<span>In image</span><span></span><span>Person</span><span>Name shown</span>'; box.append(hd);
+  if (!state.people.length) { const m = document.createElement('div'); m.className = 'help'; m.textContent = 'No people yet.'; box.append(m); }
+  state.people.forEach(p => {
+    const row = document.createElement('div'); row.className = 'exp-person';
+    const inc = document.createElement('input'); inc.type = 'checkbox'; inc.checked = p.visible; inc.setAttribute('aria-label', 'Include ' + p.name + ' in the image');
+    inc.addEventListener('change', () => { snap(); p.visible = inc.checked; renderList(); changed(); renderPreview(); });
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = p.color;
+    const nm = document.createElement('span'); nm.textContent = p.name;
+    const lab = document.createElement('input'); lab.type = 'checkbox'; lab.checked = p.label !== false; lab.disabled = !state.set.exp.labels; lab.setAttribute('aria-label', 'Show the name of ' + p.name);
+    lab.addEventListener('change', () => { p.label = lab.checked; changed(); renderPreview(); });
+    row.append(inc, dot, nm, lab); box.append(row);
+  });
+}
+function openImageDialog(bg) {
+  const e = state.set.exp;
+  if (bg) e.bg = bg;
+  if (e.bg === 'photo' && !state.bg.img) e.bg = 'black';
+  syncExport(); renderExpPeople(); $('imgDlg').hidden = false; renderPreview(); $('btnSavePng').focus({preventScroll: true}); document.querySelector('.dlg-body').scrollTop = 0;
+}
+const closeImageDialog = () => { $('imgDlg').hidden = true; persistSoon(); };
+const optionsChanged = () => { const e = state.set.exp; e.look = lookOf(e); syncExport(); renderExpPeople(); renderPreview(); persistSoon(); };
+document.querySelectorAll('input[name=expBg]').forEach(r => r.addEventListener('change', () => { if (r.checked) { state.set.exp.bg = r.value; optionsChanged(); } }));
+document.querySelectorAll('input[name=expCol]').forEach(r => r.addEventListener('change', () => { if (r.checked) { state.set.exp.own = r.value === 'own'; optionsChanged(); } }));
+$('expLabels').addEventListener('change', () => { state.set.exp.labels = $('expLabels').checked; optionsChanged(); });
+$('expEnlarge').addEventListener('change', () => { state.set.exp.enlarge = $('expEnlarge').checked; optionsChanged(); });
+$('expScale').addEventListener('change', renderPreview);
+$('expFade').addEventListener('input', () => { state.bg.fade = +$('expFade').value; $('fade').value = state.bg.fade; $('fadeV').textContent = state.bg.fade + '%'; $('expFadeV').textContent = state.bg.fade + '%'; changed(); renderPreview(); });
+$('stEditor').addEventListener('click', () => { Object.assign(state.set.exp, {own: true, labels: true, enlarge: true, bg: state.bg.img ? 'photo' : 'black'}); optionsChanged(); });
+$('stAi').addEventListener('click', () => { Object.assign(state.set.exp, {own: false, labels: false, enlarge: false, bg: 'black'}); optionsChanged(); });
+$('dlgClose').addEventListener('click', closeImageDialog); $('dlgCancel').addEventListener('click', closeImageDialog);
+$('imgDlg').addEventListener('click', ev => { if (ev.target === $('imgDlg')) closeImageDialog(); });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('imgDlg').hidden) closeImageDialog(); });
+$('btnExpPhoto').addEventListener('click', () => openImageDialog('photo'));
+$('btnExpBlack').addEventListener('click', () => openImageDialog('black'));
+$('btnImage').addEventListener('click', () => openImageDialog());
+
+async function savePng(bgMode) {
+  const {w, h} = state.canvas, e = state.set.exp; let s = +$('expScale').value;
+  s = Math.min(s, 16384 / w, 16384 / h); if (w * h * s * s > 268e6) s = Math.sqrt(268e6 / (w * h));
+  const W = Math.round(w * s), H = Math.round(h * s), noPhoto = bgMode === 'photo' && !state.bg.img, mode = noPhoto ? 'black' : bgMode;
+  const oc = document.createElement('canvas'); oc.width = W; oc.height = H;
+  const c = oc.getContext('2d'); c.scale(W / w, H / h);
+  drawScene(c, w, h, {bg: mode, own: e.own, labels: e.labels, editorLook: e.enlarge, dim: false});
+  const b = await new Promise(r => oc.toBlob(r, 'image/png'));
+  if (!b) { say('Export failed: the image is too large for this browser. Try a lower quality.', 'err'); return null; }
+  const shown = state.people.filter(p => p.visible).length, styleTag = {ai: 'pose', 'ai-own': 'pose-colors', editor: 'editor', custom: 'custom'}[e.look];
+  const name = `${safeName($('projName').value)}_${styleTag}_${{black: 'black', photo: 'on-photo', clear: 'transparent'}[mode]}_${W}x${H}_${stamp()}.png`;
+  const note = ` (${W} × ${H}, ${shown} ${shown === 1 ? 'person' : 'people'}${noPhoto ? ', no photo loaded so the background is black' : ''}${W < Math.round(w * +$('expScale').value) ? ', quality reduced to fit the browser limit' : ''}; ${e.own ? 'my colors' : 'standard colors'}, ${e.labels ? 'with names' : 'no names'}${e.enlarge ? ', enlarged faces/hands' : ''})`;
+  if (storeOn()) { try { const j = await storeSave('exports', name, b, 'image/png'); return {label: j.path, folder: true, note}; } catch (err) { say('Could not save into the app folder, downloading instead: ' + err.message, 'err'); } }
+  download(b, name); return {label: name, folder: false, note};
+}
+// standard OpenPose keypoints in pixel coordinates: 18 body points, 70 face points, 2 x 21 hand points, (x, y, confidence)
+function poseJson() {
+  const kp = (arr, hid) => arr.flatMap((q, i) => [Math.round(q[0] * 100) / 100, Math.round(q[1] * 100) / 100, hid && hid.has(i) ? 0 : 1]);
+  return {version: 1.3, canvas_width: state.canvas.w, canvas_height: state.canvas.h,
+    people: state.people.filter(p => p.visible).map(p => ({person_id: [-1], name: p.name, pose_keypoints_2d: kp(p.pts, new Set(p.hid || [])),
+      face_keypoints_2d: p.type !== 'body' && p.face ? kp(p.face) : [], hand_left_keypoints_2d: p.type !== 'body' && p.lh ? kp(p.lh) : [], hand_right_keypoints_2d: p.type !== 'body' && p.rh ? kp(p.rh) : [],
+      pose_keypoints_3d: [], face_keypoints_3d: [], hand_left_keypoints_3d: [], hand_right_keypoints_3d: []}))};
+}
+async function savePoseJson() {
+  const name = `${safeName($('projName').value)}_openpose_${state.canvas.w}x${state.canvas.h}_${stamp()}.json`, blob = new Blob([JSON.stringify(poseJson())], {type: 'application/json'});
+  if (storeOn()) { try { const j = await storeSave('exports', name, blob, 'application/json'); return {label: j.path, folder: true, note: ''}; } catch (err) { say('Could not save into the app folder, downloading instead: ' + err.message, 'err'); } }
+  download(blob, name); return {label: name, folder: false, note: ''};
+}
+$('btnSavePng').addEventListener('click', async () => { const r = await savePng(state.set.exp.bg); if (r) say(reportSave('Image', r), r.folder ? 'ok' : 'err'); });
+$('btnSaveJson').addEventListener('click', async () => { const r = await savePoseJson(); if (r) say(reportSave('OpenPose JSON', r), r.folder ? 'ok' : 'err'); });
+$('btnSaveAll').addEventListener('click', async () => {
+  const parts = [], rp = await saveProject('normal'); if (!rp) return; parts.push(['Project', rp]);
+  const ri = await savePng(state.set.exp.bg); if (ri) parts.push(['Image', ri]);
+  const rj = await savePoseJson(); if (rj) parts.push(['OpenPose JSON', rj]);
+  const ok = parts.every(([, r]) => r.folder);
+  say((ok ? 'Saved in the app folder: ' : 'NOT saved in the app folder (went to Downloads): ') + parts.map(([w, r]) => `${w} ${r.label}`).join(' · '), ok ? 'ok' : 'err');
+});
+$('btnUndo').addEventListener('click', undo); $('btnRedo').addEventListener('click', redo);
+
+// ---------- keyboard ----------
+document.addEventListener('keydown', e => {
+  const t = e.target.tagName; if (t === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox' || t === 'SELECT') return;
+  const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+  if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && k === 'y') { e.preventDefault(); redo(); return; }
+  const p = sel();
+  if (mod && k === 'd') { e.preventDefault(); if (p) duplicatePerson(p); return; }
+  if (/^[1-9]$/.test(e.key) && !mod && t !== 'INPUT') { const q = state.people[+e.key - 1]; if (q) selectPerson(q.id); return; }
+  if (!p || t === 'INPUT') return;
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deletePerson(p); return; }
+  const n = e.shiftKey ? 10 : 1, mv = {ArrowLeft: [-n, 0], ArrowRight: [n, 0], ArrowUp: [0, -n], ArrowDown: [0, n]}[e.key];
+  if (mv && !p.locked) { e.preventDefault(); snap(); shiftAll(p, mv[0], mv[1]); changed(); }
+});
+
+// ---------- start ----------
+(async function init() {
+  buildControls();
+  await detectServer();
+  if (!SRV.on && HAS_FSA) { const h = await idbGet('dir'); if (h) { FS.dir = h; FS.name = h.name; await fsPermission(false); } }
+  showServerState();
+  let loaded = false;
+  if (storeOn()) {
+    try { const bl = await storeRead('projects/_autosave.json'); loadObject(JSON.parse(await bl.text()), true); loaded = state.people.length > 0; undoStack = []; } catch (e) { loaded = false; }
+    refreshProjects();
+  }
+  if (!loaded) {
+    try { const s = localStorage.getItem(KEY); if (s) { loadObject(JSON.parse(s), false); loaded = state.people.length > 0; undoStack = []; } } catch (e) { loaded = false; }
+  }
+  if (!loaded) {
+    state.people = []; state.nextId = 1;
+    state.people.push(makePerson({name: 'Person 1', preset: 'Hands on hips', x: state.canvas.w * 0.33}));
+    state.people.push(makePerson({name: 'Person 2', preset: 'Waving', x: state.canvas.w * 0.67}));
+    state.sel = state.people[0].id;
+  }
+  syncControls(); applyCanvasSize(); renderList(); renderSelected(); syncButtons(); draw();
+  say(storeOn() ? 'Add a background photo, then drag the dots. Projects, exports and photos are saved in the app folder.' : 'Add a background photo, then drag the dots. Files are NOT being saved into the app folder yet (see the yellow bar).', storeOn() ? '' : 'err');
+})();
+</script>
+</body>
+</html>
