@@ -1,6 +1,28 @@
-# Pose Editor (local)
+# OpenPoses Editor
 
-Multi-person OpenPose skeleton editor that runs in your browser. Everything stays on your computer.
+A powerful, multi-person pose editor for creating and editing OpenPose skeleton keypoints. Perfect for generating pose data for AI training, animation rigging, or pose reference creation. All processing stays local on your computer—no uploads, no cloud dependencies.
+
+## Gallery
+
+### Multi-Person Editing with Background
+Edit multiple people simultaneously with colored skeletons overlaid on background photos. Each person can be positioned, hidden, locked, or duplicated independently.
+
+![Multi-person pose editing](screenshot-multi-person.png)
+
+### Basic Interface
+4-person pose setup with face expression editor panel. Shows the main canvas and people management controls on the right side.
+
+![Basic interface overview](screenshot.png)
+
+### Hand Pose Editor
+Detailed hand editing with 28+ hand poses including Basic poses, Gestures, and Emotional expressions. Drag fingertips to adjust finger curl and straightness.
+
+![Hand pose editor](screenshot-hands.png)
+
+### Face Expression Editor
+39 facial expressions with preset categories (Neutral, Happy, Angry, Sad, Surprised, etc.). Live preview shows real-time face adjustments.
+
+![Face expression editor](screenshot-expressions.png)
 
 ## Start
 
